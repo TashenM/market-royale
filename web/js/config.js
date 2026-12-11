@@ -1,2 +1,2 @@
 // Local preview settings. The deploy replaces this file with the live project's settings.
-export const CONFIG = { demo: true, version: "0.1.1", url: "", key: "" };
+export const CONFIG = { demo: true, version: "0.2.0", url: "", key: "" };

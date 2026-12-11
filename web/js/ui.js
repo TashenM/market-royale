@@ -71,10 +71,13 @@ export function chart(host, points, { base, color, onScrub, height = 220, money:
   host.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Price chart">
       <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0" stop-color="${color}" stop-opacity=".16"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+        <stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
       ${base != null ? `<line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 4"/>` : ""}
+      <filter id="${id}f" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
       <path d="${area}" fill="url(#${id})"/>
-      <path d="${d}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <path d="${d}" fill="none" stroke="${color}" stroke-width="5" opacity=".35" filter="url(#${id}f)" vector-effect="non-scaling-stroke"/>
+      <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${x(points.length - 1)}" cy="${y(points[points.length - 1][1])}" r="4" fill="${color}"/>
       <line class="cur" x1="0" x2="0" y1="${padT - 6}" y2="${H}" stroke="var(--ink-3)" stroke-width="1" visibility="hidden"/>
       <circle class="dot" r="5" fill="${color}" stroke="var(--bg)" stroke-width="2.5" visibility="hidden"/>
     </svg><div class="tip hide"></div>`;
@@ -102,4 +105,68 @@ export function spark(points, w = 240, h = 90) {
   const v = points.map((p) => p[1]); const lo = Math.min(...v), hi = Math.max(...v) || 1;
   const d = v.map((n, i) => `${i ? "L" : "M"}${((i / (v.length - 1)) * w).toFixed(1)},${(8 + (1 - (n - lo) / (hi - lo || 1)) * (h - 16)).toFixed(1)}`).join("");
   return `<svg class="curve" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/** Counts a number up into el using fmt, once. */
+export function countUp(el, to, fmt, ms = 1100) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 4);
+    el.textContent = fmt(to * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Small celebratory burst inside host. */
+export function burst(host, colors = ["#3df0b0", "#f6c34e", "#8a4dff", "#5b8cff", "#ffffff"]) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const b = document.createElement("div"); b.className = "burst";
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 140;
+    const el = document.createElement("i");
+    el.style.cssText = `--c:${colors[i % colors.length]};--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r - 40}px;--r:${Math.random() * 540 - 270}deg;animation-delay:${Math.random() * 120}ms`;
+    b.append(el);
+  }
+  host.append(b);
+  setTimeout(() => b.remove(), 1500);
+}
+
+/** Slide-to-confirm control. Calls onConfirm when the knob reaches the end. */
+export function slider(host, label, onConfirm) {
+  host.classList.add("slide");
+  host.innerHTML = `<div class="fillbar"></div><div class="label"><span>${label}</span></div>
+    <button class="knob" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>`;
+  const knob = host.querySelector(".knob"), fill = host.querySelector(".fillbar");
+  let x0 = null, dx = 0, max = 0, done = false;
+  const set = (v) => { knob.style.transform = `translateX(${v}px)`; fill.style.width = v + 30 + "px"; };
+  knob.addEventListener("pointerdown", (e) => { if (done) return; x0 = e.clientX; max = host.clientWidth - knob.offsetWidth - 10; host.classList.add("drag"); knob.setPointerCapture(e.pointerId); });
+  knob.addEventListener("pointermove", (e) => { if (x0 == null) return; dx = Math.max(0, Math.min(max, e.clientX - x0)); set(dx); });
+  const end = () => {
+    if (x0 == null) return; x0 = null; host.classList.remove("drag");
+    if (dx >= max * 0.9) { done = true; set(max); navigator.vibrate?.(18); onConfirm(); } else { dx = 0; set(0); fill.style.width = "0"; }
+  };
+  knob.addEventListener("pointerup", end); knob.addEventListener("pointercancel", end);
+  // keyboard and assistive tech: a press confirms
+  knob.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !done) { e.preventDefault(); done = true; onConfirm(); } });
+  return { reset() { done = false; dx = 0; set(0); fill.style.width = "0"; }, set label(t) { host.querySelector(".label span").textContent = t; knob.setAttribute("aria-label", t); } };
+}
+
+/** A stable, rich colour for a ticker symbol. */
+const HUES = ["#5b5bff", "#8a4dff", "#ff5f82", "#ff8a3d", "#f2b632", "#20c997", "#1fa2ff", "#d14dd6", "#3d7bff", "#12b886", "#ff6b4a", "#7c5cff"];
+export function symColor(sym = "") {
+  let h = 0; for (const c of sym) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return HUES[h % HUES.length];
+}
+
+/** Theme: "system" | "light" | "dark", remembered on this device. */
+export function theme(set) {
+  if (set) { try { localStorage.setItem("mr-theme", set); } catch {} }
+  let t = "system"; try { t = localStorage.getItem("mr-theme") || "system"; } catch {}
+  if (t === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+  const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#070a20" : "#f1f2fa");
+  return t;
 }

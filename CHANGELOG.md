@@ -3,6 +3,22 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.2.0 (11 December 2026)
+
+A full visual redesign.
+
+- New look in light and dark, with an appearance switch in the profile (match phone, light or dark).
+- Home: a night-arena panel with stage earnings that count up, today's move, a glowing earnings chart,
+  portfolio, cash and rank; a ticker of your stocks; a rank medal with a mini race of all players;
+  a colour bar showing how your money is split; and the stage's three weeks at a glance.
+- Ladder: live countdown to the end of the stage, a podium for the top three with a crown for the leader,
+  a race chart where every player's bar grows from a shared zero line, movement since yesterday,
+  and the gap to the player ahead.
+- Buying and selling: slide to confirm, then a trade ticket that drops in and gets stamped Filled or Queued,
+  with a small burst and a vibration on phones that support it.
+- Stock page: coloured ticker badges, a glow tinted by the day's move, position and day panels.
+- Every stock gets its own consistent colour across the app.
+
 ## 0.1.1 (11 December 2026)
 
 Invite-only sign-in that needs no emails (Supabase's free plan can't send custom sign-in emails to other people).
