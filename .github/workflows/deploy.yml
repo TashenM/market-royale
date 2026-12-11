@@ -1,0 +1,66 @@
+name: Deploy
+
+# Every push to main publishes the database changes, the server functions and the website.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+      - name: Apply database changes
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD" --include-all --yes
+      - name: Deploy server functions
+        run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api
+
+  website:
+    needs: backend
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Write live settings
+        run: |
+          VERSION=$(cat VERSION)
+          KEYS=$(supabase projects api-keys --project-ref "$PROJECT_ID" -o json)
+          KEY=$(echo "$KEYS" | jq -r '[.[] | select(.type=="publishable")][0].api_key // empty')
+          [ -z "$KEY" ] && KEY=$(echo "$KEYS" | jq -r '[.[] | select(.name=="anon")][0].api_key')
+          cat > web/js/config.js <<CFG
+          export const CONFIG = { demo: false, version: "$VERSION", url: "https://$PROJECT_ID.supabase.co", key: "$KEY" };
+          CFG
+          sed -i "s/?v=[0-9.]*/?v=$VERSION/g" web/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: pages
+        uses: actions/deploy-pages@v4

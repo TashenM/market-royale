@@ -1,0 +1,139 @@
+// Sample data for previewing the app without a backend (CONFIG.demo = true).
+const me = { id: "me", display_name: "Tashen", color: "#2f3beb", is_admin: true };
+const players = [
+  me,
+  { id: "p2", display_name: "Keegan", color: "#d6531f" },
+  { id: "p3", display_name: "Aisha", color: "#0d8f7a" },
+  { id: "p4", display_name: "Liam", color: "#8a3fd1" },
+];
+const now = Date.now();
+const iso = (ms) => new Date(ms).toISOString();
+const NAMES = {
+  AAPL: "Apple Inc.", NVDA: "NVIDIA Corporation", TSLA: "Tesla, Inc.", SPY: "SPDR S&P 500 ETF Trust",
+  AMD: "Advanced Micro Devices, Inc.", MSFT: "Microsoft Corporation", AMZN: "Amazon.com, Inc.", META: "Meta Platforms, Inc.",
+  GOOGL: "Alphabet Inc. Class A", PLTR: "Palantir Technologies Inc.", NFLX: "Netflix, Inc.", KO: "The Coca-Cola Company",
+  COIN: "Coinbase Global, Inc.", DIS: "The Walt Disney Company", QQQ: "Invesco QQQ Trust", JPM: "JPMorgan Chase & Co.",
+};
+const PX = { AAPL: [340.68, 336.1], NVDA: [124.73, 126.4], TSLA: [342.1, 333.8], SPY: [699.8, 697.2], AMD: [401.42, 395.3],
+  MSFT: [437.41, 440.2], AMZN: [247.58, 245.9], META: [638.87, 651.17], GOOGL: [268, 266.2], PLTR: [177.24, 171.9],
+  NFLX: [59.35, 59.94], KO: [95.51, 96.08], COIN: [98.6, 101.2], DIS: [132.15, 133.17], QQQ: [627.3, 624.1], JPM: [302.51, 303.4] };
+
+const stage = { id: 1, season_id: 1, number: 1, starts_on: "2026-12-07", ends_on: "2026-12-25", starting_cash: 1000, weekly_topup: 100, points_weight: 1, status: "active" };
+const season = { id: 1, number: 0, name: "Test season", starts_on: "2026-12-07", ends_on: "2027-02-26", status: "active" };
+const stages = [stage, ...[2, 3, 4].map((n) => ({ ...stage, id: n, number: n, status: "upcoming",
+  starts_on: ["", "", "2026-12-28", "2027-01-18", "2027-02-08"][n], ends_on: ["", "", "2027-01-15", "2027-02-05", "2027-02-26"][n] }))]
+  .map((s) => ({ ...s, seasons: season }));
+
+const positions = [
+  { symbol: "NVDA", qty: 2.405, cost: 300 },
+  { symbol: "AAPL", qty: 0.733, cost: 240 },
+  { symbol: "TSLA", qty: 0.468, cost: 150 },
+  { symbol: "SPY", qty: 0.2, cost: 139.2 },
+].map((p) => ({ ...p, name: NAMES[p.symbol], price: PX[p.symbol][0], prev_close: PX[p.symbol][1], value: +(p.qty * PX[p.symbol][0]).toFixed(2) }));
+const invested = positions.reduce((a, p) => a + p.value, 0);
+const cash = 316.35;
+const queued = [{ id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) }];
+const deposits = 1100;
+const equity = +(cash + invested + 50).toFixed(2);
+
+const curve = [];
+for (let i = 0, e = 0; i < 40; i++) { e += Math.sin(i / 3) * 9 + (i > 25 ? 3 : -1); curve.push([iso(now - (40 - i) * 3 * 3600e3), +e.toFixed(2)]); }
+curve.push([iso(now), +(equity - deposits).toFixed(2)]);
+
+const ladderRows = () => {
+  const rows = [
+    { player_id: "p3", display_name: "Aisha", color: "#0d8f7a", earnings: 71.4, equity: 1171.4, earnings_prev: 52.1 },
+    { player_id: "me", display_name: "Tashen", color: "#2f3beb", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0 },
+    { player_id: "p2", display_name: "Keegan", color: "#d6531f", earnings: 12.85, equity: 1112.85, earnings_prev: -8.2 },
+    { player_id: "p4", display_name: "Liam", color: "#8a3fd1", earnings: -33.6, equity: 1066.4, earnings_prev: -20.4 },
+  ].sort((a, b) => b.earnings - a.earnings);
+  return rows.map((r, i) => ({ ...r, rank: i + 1, is_me: r.player_id === "me" }));
+};
+
+function series(symbol, range) {
+  const [last] = PX[symbol] ?? [100];
+  const n = { "1D": 78, "1W": 65, "1M": 22, "3M": 64, "1Y": 52 }[range] ?? 40;
+  const vol = { "1D": 0.0018, "1W": 0.004, "1M": 0.012, "3M": 0.014, "1Y": 0.03 }[range] ?? 0.01;
+  const step = { "1D": 5 * 60e3, "1W": 30 * 60e3, "1M": 86400e3, "3M": 86400e3, "1Y": 7 * 86400e3 }[range] ?? 86400e3;
+  let seed = [...symbol + range].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) - 0.5;
+  const pts = []; let p = last;
+  for (let i = 0; i < n; i++) { pts.unshift([iso(now - i * step), +p.toFixed(2)]); p = p * (1 - rnd() * vol * 2 - 0.0004); }
+  return pts;
+}
+
+const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+const orders = [
+  { id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) },
+  { id: 88, symbol: "NVDA", side: "sell", amount: 60, status: "filled", fill_price: 128.9, fill_qty: 0.465477, fill_value: 60, realized: 11.4, created_at: iso(now - 26 * 3600e3), filled_at: iso(now - 26 * 3600e3) },
+  { id: 80, symbol: "SPY", side: "buy", amount: 139.2, status: "filled", fill_price: 696, fill_qty: 0.2, fill_value: 139.2, created_at: iso(now - 50 * 3600e3), filled_at: iso(now - 50 * 3600e3) },
+  { id: 77, symbol: "TSLA", side: "buy", amount: 150, status: "filled", fill_price: 320.5, fill_qty: 0.468, fill_value: 150, created_at: iso(now - 74 * 3600e3), filled_at: iso(now - 74 * 3600e3) },
+  { id: 76, symbol: "KO", side: "buy", amount: 40, status: "cancelled", created_at: iso(now - 75 * 3600e3) },
+  { id: 70, symbol: "NVDA", side: "buy", amount: 360, status: "filled", fill_price: 105.12, fill_qty: 2.870624, fill_value: 360, created_at: iso(now - 98 * 3600e3), filled_at: iso(now - 98 * 3600e3) },
+  { id: 69, symbol: "AAPL", side: "buy", amount: 240, status: "filled", fill_price: 327.4, fill_qty: 0.733, fill_value: 240, created_at: iso(now - 99 * 3600e3), filled_at: iso(now - 99 * 3600e3) },
+].map((o) => ({ ...o, accounts: { stage_id: 1 } }));
+
+export const demo = {
+  async session() { return { user: { id: "me", email: "tashen@example.com" } }; },
+  onAuth() {},
+  async sendCode() { await wait(500); },
+  async verify() { await wait(500); },
+  async signOut() {},
+  async home() {
+    await wait();
+    return {
+      stage: { ...stage, week: 2, season }, me,
+      clock: { is_open: true, next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
+      account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
+      positions, queued, curve,
+    };
+  },
+  async ladder(stageId) { await wait(); return stageId && stageId !== 1 ? [] : ladderRows(); },
+  async seasonTable() {
+    await wait();
+    return players.map((p, i) => ({ player_id: p.id, display_name: p.display_name, color: p.color, points: 0, earnings: 0, stages_played: 0, rank: 1, is_me: p.id === "me" }));
+  },
+  async stages() { return stages; },
+  async weekResults() {
+    return [
+      { week: 1, player_id: "p3", earnings: 40.2, rank: 1, players: { display_name: "Aisha", color: "#0d8f7a" } },
+      { week: 1, player_id: "me", earnings: 31.9, rank: 2, players: { display_name: "Tashen", color: "#2f3beb" } },
+      { week: 1, player_id: "p2", earnings: -4.5, rank: 3, players: { display_name: "Keegan", color: "#d6531f" } },
+      { week: 1, player_id: "p4", earnings: -12.0, rank: 4, players: { display_name: "Liam", color: "#8a3fd1" } },
+    ];
+  },
+  async stageResults() { return []; },
+  async search(q) {
+    await wait(120);
+    const s = q.trim().toUpperCase();
+    return Object.entries(NAMES).filter(([k, v]) => k.startsWith(s) || v.toUpperCase().includes(s)).map(([symbol, name]) => ({ symbol, name }));
+  },
+  async names(symbols) { return symbols.map((s) => ({ symbol: s, name: NAMES[s] ?? s })); },
+  async prices(symbols) { return symbols.filter((s) => PX[s]).map((s) => ({ symbol: s, last: PX[s][0], prev_close: PX[s][1] })); },
+  async quote(symbol) {
+    await wait();
+    const [c, pc] = PX[symbol] ?? [100, 99];
+    return { symbol, name: NAMES[symbol] ?? symbol, exchange: "NASDAQ", quote: { c, pc, d: c - pc, dp: ((c - pc) / pc) * 100, o: pc * 1.002, h: c * 1.011, l: pc * 0.992, t: now / 1000 } };
+  },
+  async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
+  async buy(symbol, amount) {
+    await wait(600);
+    const [c] = PX[symbol] ?? [100];
+    return { market_open: true, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
+  },
+  async sell(symbol, o) {
+    await wait(600);
+    const [c] = PX[symbol] ?? [100];
+    const p = positions.find((x) => x.symbol === symbol);
+    const q = o.all ? p.qty : o.amount / c;
+    return { market_open: true, order: { id: 100, symbol, side: "sell", status: "filled", fill_price: c, fill_qty: q, fill_value: +(q * c).toFixed(2) } };
+  },
+  async cancel() { await wait(); },
+  async activity() {
+    return { orders, cash: [
+      { kind: "topup", amount: 100, week: 2, at: iso(now - 80 * 3600e3), accounts: { stage_id: 1 } },
+      { kind: "start", amount: 1000, week: 1, at: iso(now - 100 * 3600e3), accounts: { stage_id: 1 } },
+    ] };
+  },
+  async saveProfile(_id, patch) { Object.assign(me, patch); },
+};

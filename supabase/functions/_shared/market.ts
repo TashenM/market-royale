@@ -1,0 +1,87 @@
+// Market data helpers shared by the api and tick functions.
+// Alpaca (free plan): IEX real-time + all-exchange prices delayed 15 min, bars, asset list, market clock.
+// Finnhub (free plan): real-time consolidated quote, used for fills and the opening price.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const AKEY = Deno.env.get("ALPACA_KEY_ID") ?? "";
+const ASEC = Deno.env.get("ALPACA_SECRET_KEY") ?? "";
+const FKEY = Deno.env.get("FINNHUB_API_KEY") ?? "";
+const AH = { "APCA-API-KEY-ID": AKEY, "APCA-API-SECRET-KEY": ASEC };
+
+function serviceKey() {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try { return Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"))[0] as string; } catch { return ""; }
+}
+export const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), { auth: { persistSession: false } });
+
+async function getJSON(url: string, headers: Record<string, string> = {}) {
+  const r = await fetch(url, { headers });
+  if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
+  return await r.json();
+}
+
+export type Clock = { is_open: boolean; next_open: string; next_close: string; timestamp: string };
+export const clock = (): Promise<Clock> => getJSON("https://paper-api.alpaca.markets/v2/clock", AH);
+
+export async function assets() {
+  const list = await getJSON("https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity", AH) as any[];
+  return list.filter((a) => a.tradable && ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"].includes(a.exchange));
+}
+
+/** Snapshots from both free Alpaca feeds; keeps whichever has the most recent trade. */
+export async function snapshots(symbols: string[]) {
+  const out: Record<string, any> = {};
+  for (let i = 0; i < symbols.length; i += 200) {
+    const s = encodeURIComponent(symbols.slice(i, i + 200).join(","));
+    const [sip, iex] = await Promise.all([
+      getJSON(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${s}&feed=delayed_sip`, AH).catch(() => ({})),
+      getJSON(`https://data.alpaca.markets/v2/stocks/snapshots?symbols=${s}&feed=iex`, AH).catch(() => ({})),
+    ]);
+    for (const sym of new Set([...Object.keys(sip), ...Object.keys(iex)])) {
+      const a = sip[sym], b = iex[sym];
+      const ta = Date.parse(a?.latestTrade?.t ?? 0), tb = Date.parse(b?.latestTrade?.t ?? 0);
+      out[sym] = { best: tb > ta ? b : a, sip: a, iex: b };
+    }
+  }
+  return out;
+}
+
+export type Quote = { c: number; d: number; dp: number; h: number; l: number; o: number; pc: number; t: number };
+export const finnhubQuote = (symbol: string): Promise<Quote> =>
+  getJSON(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FKEY}`);
+
+/** A price fresh enough to trade on right now, or null. */
+export async function livePrice(symbol: string): Promise<{ price: number; source: string; at: number } | null> {
+  const now = Date.now() / 1000;
+  try {
+    const q = await finnhubQuote(symbol);
+    if (q?.c > 0 && q.t && now - q.t < 180) return { price: q.c, source: "finnhub", at: q.t };
+  } catch { /* fall through */ }
+  try {
+    const s = await getJSON(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/trades/latest?feed=iex`, AH);
+    const t = Date.parse(s?.trade?.t) / 1000;
+    if (s?.trade?.p > 0 && now - t < 180) return { price: s.trade.p, source: "iex", at: t };
+  } catch { /* none */ }
+  return null;
+}
+
+const RANGES: Record<string, { tf: string; back: number }> = {
+  "1D": { tf: "5Min", back: 1 }, "1W": { tf: "30Min", back: 7 }, "1M": { tf: "1Day", back: 31 },
+  "3M": { tf: "1Day", back: 92 }, "1Y": { tf: "1Week", back: 366 },
+};
+
+export async function bars(symbol: string, range: string) {
+  const r = RANGES[range] ?? RANGES["1M"];
+  // intraday views start from the most recent session, which may be days ago
+  const start = new Date(Date.now() - (r.back + (range === "1D" ? 4 : 0)) * 86400e3).toISOString();
+  const end = new Date(Date.now() - 16 * 60e3).toISOString(); // free plan: all-exchange data older than 15 min
+  const url = `https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/bars?timeframe=${r.tf}&start=${start}&end=${end}&feed=sip&adjustment=split&limit=10000`;
+  const j = await getJSON(url, AH).catch(async () => await getJSON(url.replace("feed=sip", "feed=iex"), AH));
+  let b = (j.bars ?? []) as { t: string; c: number }[];
+  if (range === "1D" && b.length) {
+    const lastDay = b[b.length - 1].t.slice(0, 10);
+    b = b.filter((x) => x.t.slice(0, 10) === lastDay);
+  }
+  return b.map((x) => [x.t, x.c]);
+}

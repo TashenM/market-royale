@@ -1,0 +1,52 @@
+// Boot and routing.
+import { db } from "./data.js";
+import { icon } from "./ui.js";
+import { state, signIn, home, ladderScreen, trade, stock, activity } from "./views.js";
+
+const root = document.getElementById("app");
+const routes = [
+  [/^#?\/?$/, home, "home"],
+  [/^#\/ladder$/, ladderScreen, "ladder"],
+  [/^#\/trade$/, trade, "trade"],
+  [/^#\/stock\/([A-Za-z.\-]+)$/, (el, p) => stock(el, p), "trade", (m) => ({ symbol: m[1] })],
+  [/^#\/activity$/, activity, "activity"],
+];
+
+function tabs(current) {
+  const t = [["#/", "Home", icon.home, "home"], ["#/ladder", "Ladder", icon.ladder, "ladder"], ["#/trade", "Trade", icon.trade, "trade"], ["#/activity", "Activity", icon.activity, "activity"]];
+  return `<nav class="tabs" aria-label="Main">${t.map(([h, l, i, k]) => `<a href="${h}" ${k === current ? 'aria-current="page"' : ""}>${i}<span>${l}</span></a>`).join("")}</nav>`;
+}
+
+async function render() {
+  document.querySelectorAll('.sheet,.scrim').forEach((e) => e.remove());
+  document.body.style.overflow = '';
+  const hash = location.hash || "#/";
+  for (const [re, view, tab, params] of routes) {
+    const m = hash.match(re);
+    if (!m) continue;
+    root.innerHTML = `<main class="screen"></main>${hash.startsWith("#/stock/") ? "" : tabs(tab)}`;
+    window.scrollTo(0, 0);
+    try { await view(root.querySelector("main"), params ? params(m) : {}); }
+    catch (e) {
+      console.error(e);
+      root.querySelector("main").innerHTML = `<header class="bar"><h1>Market Royale</h1></header>
+        <div class="section"><div class="empty"><b>This screen didn't load</b>${e.message || "Check your connection and try again."}</div>
+        <button class="btn" onclick="location.reload()" style="width:100%;margin-top:12px">Try again</button></div>`;
+    }
+    return;
+  }
+  location.hash = "#/";
+}
+
+async function start() {
+  const session = await db.session();
+  if (!session) { root.innerHTML = `<main class="screen bare"></main>`; signIn(root.querySelector("main")); return; }
+  state.user = session.user;
+  db.onAuth((s) => { if (!s) location.reload(); });
+  window.addEventListener("hashchange", render);
+  // keep numbers fresh while the app is in front
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && /^#?\/?$/.test(location.hash || "#/")) render(); });
+  setInterval(() => { if (!document.hidden && /^#?\/?$/.test(location.hash || "#/") && !document.querySelector(".sheet")) render(); }, 120000);
+  render();
+}
+start();
