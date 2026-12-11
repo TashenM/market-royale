@@ -3,6 +3,19 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.3.0 (11 December 2026)
+
+The week becomes the race you play; the stage sits behind it.
+
+- Home shows this week's earnings first, with a Week / Stage switch. The chart, rank and race card follow the switch.
+- A Monday-to-Friday strip with a countdown to Friday's close replaces the "Stage 1, week 2 of 3" line.
+- The next top-up shows under Cash (for example "+$100 Mon").
+- The stage timeline moved off the home screen into Ladder > Stage, with each week's winner once it closes.
+- Ladder opens on This week: a live countdown to Friday's close, podium and race on earnings since Monday.
+- Ladder > Stage shows the three-week stage race and lets you look back at finished stages.
+- The "only player so far" message is gone; the race card appears once there are rivals.
+- Server: live weekly earnings for every player (top-ups excluded) and the week's closing time.
+
 ## 0.2.0 (11 December 2026)
 
 A full visual redesign.

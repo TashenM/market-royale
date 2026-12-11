@@ -4,7 +4,7 @@ import { CONFIG } from "./config.js";
 import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
 import { icon, toast, sheet, chart, countUp, burst, slider, symColor, theme } from "./ui.js";
 
-export const state = { home: null, user: null, counted: false };
+export const state = { home: null, user: null, counted: false, scope: "week" };
 const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "SPY", "QQQ", "KO", "DIS"];
 const SWATCHES = ["#5b5bff", "#ff5f82", "#20c997", "#f2b632", "#8a4dff", "#1fa2ff", "#ff8a3d", "#d14dd6"];
 
@@ -85,37 +85,44 @@ export function signIn(root, mode = "in") {
 }
 
 /* ───────────────────────── home ───────────────────────── */
+let homeTimer;
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+/** "3d 07h", "7h 12m", "12m" until a time. */
+function left(ts) {
+  let s = Math.max(0, Math.floor((new Date(ts) - Date.now()) / 1000));
+  const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600; const m = Math.floor(s / 60);
+  return d ? `${d}d ${String(h).padStart(2, "0")}h` : h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+/** Day of the trading week in New York, 0 = Monday … 4 = Friday (weekends count as Friday). */
+function nyWeekday() {
+  const d = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" });
+  return Math.min(4, Math.max(0, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(d)));
+}
+
 export async function home(root) {
+  clearInterval(homeTimer);
   if (!state.home) root.innerHTML = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span></div><div class="arena skeleton" style="height:430px"></div>`;
   const [h, ladder] = await Promise.all([refreshHome(), db.ladder().catch(() => [])]);
-  const st = h.stage, a = h.account;
+  const st = h.stage, a = h.account, wk = h.week;
   const top = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span>${avatarBtn(h.me)}</div>`;
 
   if (!st || !a) {
     const next = (await db.stages()).find((s) => s.status === "upcoming");
     root.innerHTML = `${top}<section class="arena">
-        <div class="arena-top"><span>${st ? "Stage in progress" : "Between stages"}</span>${liveBadge(h.clock)}</div>
-        <p class="label">${st ? "You'll join from the next stage" : "Next up"}</p>
-        <div class="big" style="font-size:44px">${next ? `Stage ${next.number} starts ${dateShort(next.starts_on)}` : "No stage scheduled"}</div>
+        <div class="arena-top"><span>${st ? "Race in progress" : "Next race"}</span>${liveBadge(h.clock)}</div>
+        <p class="label">${st ? "You'll join from the next stage" : "Starts soon"}</p>
+        <div class="big" style="font-size:44px">${next ? `Monday ${dateShort(next.starts_on)}` : "Nothing scheduled"}</div>
       </section>`;
     bindAvatar(root, h.me);
     return;
   }
 
-  const me = ladder.find((r) => r.is_me);
-  const above = me && ladder.find((r) => r.rank === me.rank - 1);
-  const below = me && ladder.find((r) => r.rank === me.rank + 1);
+  let scope = state.scope ?? "week";
   const today = h.positions.reduce((s, p) => s + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
   const invested = h.positions.reduce((s, p) => s + Number(p.value), 0);
   const total = invested + Number(a.cash) + Number(a.reserved || 0);
-
-  // rank card copy
-  let rankText;
-  if (ladder.length < 2 || !me) rankText = `<b>You're the only player so far.</b> The ladder fills up as friends join.`;
-  else if (me.rank === 1) rankText = `<b>Leading the stage.</b> ${money(me.earnings - below.earnings)} ahead of ${esc(below.display_name)}.`;
-  else rankText = `<b>${money(above.earnings - me.earnings)} behind ${esc(above.display_name)}.</b> Close the gap to move up to ${ordinal(me.rank - 1)}.`;
-  const lo = Math.min(...ladder.map((r) => Number(r.earnings)), 0), hi = Math.max(...ladder.map((r) => Number(r.earnings)), 0.01);
-  const mini = ladder.slice(0, 5).map((r) => `<div>${face(r, "")}<i><em style="--c:${esc(r.color)};--w:${Math.max(6, ((r.earnings - lo) / (hi - lo || 1)) * 100)}%"></em></i></div>`).join("");
+  const wd = nyWeekday();
 
   // ticker of what you hold
   let tick = h.positions.map((p) => {
@@ -128,39 +135,28 @@ export async function home(root) {
   const parts = h.positions.map((p) => ({ k: p.symbol, v: Number(p.value), c: symColor(p.symbol) }));
   if (Number(a.cash) + Number(a.reserved || 0) > 0.5) parts.push({ k: "Cash", v: Number(a.cash) + Number(a.reserved || 0), c: "var(--ink-3)" });
 
-  // weeks of this stage
-  const todayNY = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const weeks = [1, 2, 3].map((w) => {
-    const start = new Date(st.starts_on + "T12:00:00Z"); start.setUTCDate(start.getUTCDate() + (w - 1) * 7);
-    const end = new Date(start); end.setUTCDate(end.getUTCDate() + 4);
-    const s = start.toISOString().slice(0, 10), e = end.toISOString().slice(0, 10);
-    const now = todayNY >= s && todayNY <= new Date(end.getTime() + 2 * 864e5).toISOString().slice(0, 10);
-    const past = todayNY > e && !now;
-    const p = past ? 100 : now ? Math.min(100, Math.max(6, ((new Date(todayNY) - new Date(s)) / 864e5 + 1) / 5 * 100)) : 0;
-    const range = `${new Date(s + "T12:00:00").getDate()} to ${dateShort(e)}`;
-    return `<div class="wk ${now ? "now" : ""}"><b>Week ${w}</b>${range}<br><span class="up" style="font-weight:700">${w === 1 ? money(st.starting_cash).replace(".00", "") : "+" + money(st.weekly_topup).replace(".00", "")}</span>
-      <span class="prog"><i style="--p:${p}%"></i></span></div>`;
-  }).join("");
-
+  const topup = wk?.next_topup;
   root.innerHTML = `${top}
     <section class="arena">
-      <div class="arena-top"><span><b>Stage ${st.number}</b>, week ${st.week} of 3</span>${liveBadge(h.clock)}</div>
-      <p class="label">Earned this stage</p>
-      <div class="big ${tone(a.earnings)}" data-earn>${signed(a.earnings)}</div>
-      <div class="today">Today <b class="${tone(today)}">${signed(today)}</b></div>
+      <div class="arena-top">
+        <div class="scope" role="group" aria-label="Show earnings for">
+          <button data-scope="week" aria-pressed="${scope === "week"}">Week</button><button data-scope="stage" aria-pressed="${scope === "stage"}">Stage</button>
+        </div>${liveBadge(h.clock)}</div>
+      <div class="big" data-earn></div>
+      <div class="today"><span data-sub></span><span class="dotsep"></span>Today <b class="${tone(today)}">${signed(today)}</b></div>
       <div class="chart" data-curve></div>
       <div class="arena-stats">
         <div><span>Portfolio</span><b>${money(a.equity)}</b></div>
-        <div><span>Cash</span><b>${money(a.cash)}</b></div>
-        <div><span>Rank</span><b>${me ? `${me.rank}<sup>${suffix(me.rank)}</sup> of ${ladder.length}` : "–"}</b></div>
+        <div><span>Cash</span><b>${money(a.cash)}</b>${topup ? `<em class="hint">+${money(topup.amount).replace(".00", "")} ${new Date(topup.at).toLocaleDateString([], { weekday: "short" })}</em>` : ""}</div>
+        <div><span data-ranklabel>Rank</span><b data-rank>–</b></div>
+      </div>
+      <div class="weekbar" aria-label="Trading days this week">
+        ${DAYS.map((d, i) => `<span class="${i < wd ? "done" : i === wd ? "now" : ""}">${d}</span>`).join("")}
+        <em data-left></em>
       </div>
     </section>
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
-
-    <a class="panel rankcard" href="#/ladder" aria-label="Open the ladder">
-      <div class="medal ${medalClass(me?.rank ?? 9)}">${me?.rank === 1 && ladder.length > 1 ? `<span class="crown"></span>` : ""}<b>${me?.rank ?? "–"}<sup>${me ? suffix(me.rank) : ""}</sup></b></div>
-      <div><p>${rankText}</p>${ladder.length > 1 ? `<div class="minirace">${mini}</div>` : ""}</div>
-    </a>
+    <div data-rankcard></div>
 
     ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>Waiting for the open</h2><span>${h.queued.length}</span></div>
       <ul class="rows">${h.queued.map((o) => `<li><div class="row">${tile(o.symbol)}
@@ -179,16 +175,51 @@ export async function home(root) {
           <div><div class="r1">${money(p.value)}</div><div class="r2"><span class="chip ${tone(gain)}">${signed(gain)} ${pct(gp)}</span></div></div></a></li>`; }).join("")}</ul>`
         : `<div class="empty" style="margin-top:10px"><b>Nothing bought yet</b>You have ${money(a.cash)} to spend. Pick a stock and buy any amount from $1.</div>
            <a class="btn block" href="#/trade" style="margin-top:14px">Find a stock</a>`}
-    </section>
+    </section>`;
 
-    <section class="panel"><div class="panel-h"><h2>Stage ${st.number}</h2><span>Ends ${dateShort(st.ends_on)}</span></div>
-      <div class="weeks">${weeks}</div></section>`;
+  const earnEl = root.querySelector("[data-earn]"), subEl = root.querySelector("[data-sub]");
+  const draw = (animate) => {
+    const isWeek = scope === "week";
+    const val = Number(isWeek ? wk.earnings : a.earnings);
+    earnEl.className = `big ${tone(val)}`;
+    if (animate) countUp(earnEl, val, signed); else earnEl.textContent = signed(val);
+    subEl.innerHTML = isWeek ? `Stage <b class="${tone(a.earnings)}">${signed(a.earnings)}</b>` : `Week <b class="${tone(wk.earnings)}">${signed(wk.earnings)}</b>`;
 
-  // the one orchestrated moment: earnings count up on first view
-  const earnEl = root.querySelector("[data-earn]");
-  if (!state.counted) { state.counted = true; countUp(earnEl, Number(a.earnings), signed); }
-  const curve = h.curve.length >= 2 ? h.curve : [[st.starts_on + "T14:30:00Z", 0], [new Date().toISOString(), Number(a.earnings)]];
-  chart(root.querySelector("[data-curve]"), curve, { base: 0, color: Number(a.earnings) >= 0 ? "#3df0b0" : "#ff6b8b", height: 120 });
+    // chart: stage curve, or this week's part of it measured from Monday
+    let curve = h.curve.map(([t, v]) => [t, Number(v)]);
+    if (isWeek) curve = [[wk.starts_at, 0], ...curve.filter(([t]) => new Date(t) >= new Date(wk.starts_at)).map(([t, v]) => [t, v - Number(wk.base)])];
+    if (curve.length < 2) curve = [[isWeek ? wk.starts_at : st.starts_on + "T14:30:00Z", 0], [new Date().toISOString(), val]];
+    else curve.push([new Date().toISOString(), val]);
+    chart(root.querySelector("[data-curve]"), curve, { base: 0, color: val >= 0 ? "#3df0b0" : "#ff6b8b", height: 120 });
+
+    // ranks and the race card follow the chosen scope
+    const key = isWeek ? "week_earnings" : "earnings";
+    const ranked = [...ladder].filter((r) => r[key] != null).sort((x, y) => y[key] - x[key]);
+    const me = ranked.find((r) => r.is_me), i = me ? ranked.indexOf(me) : -1;
+    root.querySelector("[data-ranklabel]").textContent = isWeek ? "Week rank" : "Stage rank";
+    root.querySelector("[data-rank]").innerHTML = me && ranked.length > 1 ? `${i + 1}<sup>${suffix(i + 1)}</sup> of ${ranked.length}` : me ? "1<sup>st</sup>" : "–";
+
+    const card = root.querySelector("[data-rankcard]");
+    if (ranked.length < 2 || !me) { card.innerHTML = ""; return; }
+    const above = ranked[i - 1], below = ranked[i + 1];
+    const text = i === 0
+      ? `<b>${isWeek ? "Winning the week." : "Leading the stage."}</b> ${money(me[key] - below[key])} ahead of ${esc(below.display_name)}.`
+      : `<b>${money(above[key] - me[key])} behind ${esc(above.display_name)}.</b> ${isWeek ? "Still time to catch up before Friday." : `Close the gap to move up to ${ordinal(i)}.`}`;
+    const lo = Math.min(...ranked.map((r) => Number(r[key])), 0), hi = Math.max(...ranked.map((r) => Number(r[key])), 0.01);
+    card.innerHTML = `<a class="panel rankcard" href="#/ladder" aria-label="Open the ladder">
+      <div class="medal ${medalClass(i + 1)}">${i === 0 ? `<span class="crown"></span>` : ""}<b>${i + 1}<sup>${suffix(i + 1)}</sup></b></div>
+      <div><p>${text}</p><div class="minirace">${ranked.slice(0, 5).map((r) => `<div>${face(r, "")}<i><em style="--c:${esc(r.color)};--w:${Math.max(6, ((r[key] - lo) / (hi - lo || 1)) * 100)}%"></em></i></div>`).join("")}</div></div></a>`;
+  };
+  const leftEl = root.querySelector("[data-left]");
+  const tickLeft = () => { leftEl.textContent = `Closes in ${left(wk.ends_at)}`; };
+  tickLeft(); homeTimer = setInterval(() => { if (!document.body.contains(leftEl)) return clearInterval(homeTimer); tickLeft(); }, 30000);
+
+  draw(!state.counted); state.counted = true;
+  root.querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => {
+    scope = state.scope = b.dataset.scope;
+    root.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw(true);
+  });
 
   bindAvatar(root, h.me);
   root.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = async () => {
@@ -200,81 +231,110 @@ export async function home(root) {
 
 /* ───────────────────────── ladder ───────────────────────── */
 let countdownTimer;
+
+/** Podium plus race lanes for rows ranked by `key`. */
+function raceHTML(rows, key) {
+  const ranked = rows.filter((r) => r[key] != null).map((r) => ({ ...r, v: Number(r[key]) })).sort((a, b) => b.v - a.v)
+    .map((r, i) => ({ ...r, pos: i + 1 }));
+  const seat = (n) => {
+    const p = ranked[n - 1], h = { 1: 128, 2: 92, 3: 66 }[n];
+    if (!p) return `<div class="plinth p${n} open"><span class="face">?</span><div class="name">Open seat</div><div class="earn muted">–</div><div class="block" style="--h:${h}px">${n}</div></div>`;
+    return `<div class="plinth p${n} ${p.is_me ? "me" : ""}">${face(p)}<div class="name">${esc(p.display_name)}</div>
+      <div class="earn ${tone(p.v)}">${signed(p.v)}</div><div class="block" style="--h:${h}px">${n}</div></div>`;
+  };
+  const vals = ranked.map((r) => r.v);
+  const maxPos = Math.max(0, ...vals), maxNeg = Math.max(0, ...vals.map((v) => -v));
+  const span = maxPos + maxNeg || 1, zero = (maxNeg / span) * 100;
+  const prevOrder = key === "earnings" ? rows.filter((r) => r.earnings_prev != null).sort((a, b) => b.earnings_prev - a.earnings_prev).map((r) => r.player_id) : [];
+  const lanes = ranked.map((r, i) => {
+    const w = (Math.abs(r.v) / span) * 100;
+    const fill = r.v >= 0 ? `left:${zero}%;width:${w}%;--origin:left` : `left:${zero - w}%;width:${w}%;--origin:right`;
+    let move = "";
+    const was = prevOrder.indexOf(r.player_id);
+    if (was >= 0 && prevOrder.length === ranked.length && was !== i) move = was > i ? `<span class="move up">▲${was - i}</span>` : `<span class="move down">▼${i - was}</span>`;
+    const ahead = ranked[i - 1];
+    const sub = i === 0 ? (ranked[1] ? `Leading by ${money(r.v - ranked[1].v)}` : "Out in front") : `${money(ahead.v - r.v)} behind ${esc(ahead.display_name)}`;
+    return `<div class="lane p${r.pos} ${r.is_me ? "me" : ""}">
+      <span class="pos">${r.pos}</span>${face(r)}
+      <div><div class="meta"><b>${esc(r.display_name)}${r.is_me ? " (you)" : ""}</b><strong class="${tone(r.v)}">${signed(r.v)}</strong></div>
+        <div class="track" style="--zero:${zero}%"><span class="fill ${r.v >= 0 ? "up" : "down"}" style="${fill};animation-delay:${200 + i * 80}ms"></span></div>
+        <div class="sub">${move}${sub}</div></div></div>`;
+  }).join("");
+  return `<div class="podium">${seat(2)}${seat(1)}${seat(3)}</div>
+    <div class="race">${lanes || `<div class="empty" style="padding:14px 0"><b>No one on the ladder yet</b>Players appear once the race starts.</div>`}</div>`;
+}
+
+function startCountdown(el, ends) {
+  clearInterval(countdownTimer);
+  const two = (n) => String(n).padStart(2, "0");
+  const tickCd = () => {
+    if (!document.body.contains(el)) return clearInterval(countdownTimer);
+    let s = Math.max(0, Math.floor((ends - Date.now()) / 1000));
+    const d = Math.floor(s / 86400); s %= 86400; const hh = Math.floor(s / 3600); s %= 3600; const mm = Math.floor(s / 60); s %= 60;
+    el.innerHTML = `${d ? `${d}<small>d</small>` : ""}${two(hh)}<small>h</small>${two(mm)}<small>m</small>${two(s)}<small>s</small>`;
+  };
+  tickCd(); countdownTimer = setInterval(tickCd, 1000);
+}
+
 export async function ladderScreen(root, params) {
   clearInterval(countdownTimer);
   const stages = await db.stages();
-  const active = stages.find((s) => s.status === "active") ?? [...stages].reverse().find((s) => s.status === "finished") ?? stages[0];
-  const view = params.view ?? (active ? String(active.id) : "season");
+  const active = stages.find((s) => s.status === "active");
+  const view = params.view ?? (active ? "week" : "stage");
   root.innerHTML = `<header class="bar"><h1>Ladder</h1></header>
-    <div class="seg" role="group" aria-label="Choose a stage">
-      ${stages.map((s) => `<button aria-pressed="${view === String(s.id)}" data-v="${s.id}" ${s.status === "upcoming" ? "disabled" : ""}>Stage ${s.number}</button>`).join("")}
-      <button aria-pressed="${view === "season"}" data-v="season">Season</button>
+    <div class="seg" role="group" aria-label="Choose a race">
+      <button data-v="week" aria-pressed="${view === "week"}" ${active ? "" : "disabled"}>This week</button>
+      <button data-v="stage" aria-pressed="${view === "stage"}">Stage</button>
+      <button data-v="season" aria-pressed="${view === "season"}">Season</button>
     </div><div class="ladder-body"><div class="panel skeleton" style="height:300px"></div></div>`;
   root.querySelectorAll(".seg button").forEach((b) => b.onclick = () => ladderScreen(root, { view: b.dataset.v }));
   const body = root.querySelector(".ladder-body");
+  const isHost = state.home?.me?.is_admin;
+  const invite = (rows) => isHost && rows.length < 8 ? `<div class="invite-cta"><button class="btn alt block" data-invite>Invite a player</button></div>` : "";
+  const bindInvite = () => body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
+
   if (view === "season") return seasonView(body, stages);
 
-  const stage = stages.find((s) => String(s.id) === view);
+  if (view === "week") {
+    const rows = await db.ladder(active.id);
+    const h = state.home ?? await refreshHome();
+    const wk = h.week;
+    body.innerHTML = `
+      <div class="countdown"><span>Week ${wk.n} closes in</span><b data-cd></b></div>
+      ${raceHTML(rows, "week_earnings")}
+      ${invite(rows)}
+      <p class="note">Earnings since Monday, top-ups not counted. The week is decided at Friday's close, then a fresh week starts on Monday.</p>`;
+    startCountdown(body.querySelector("[data-cd]"), new Date(wk.ends_at));
+    return bindInvite();
+  }
+
+  // stage view: pick a running or finished stage
+  const played = stages.filter((s) => s.status !== "upcoming");
+  const stage = played.find((s) => String(s.id) === params.stage) ?? active ?? played.at(-1) ?? stages[0];
   const [rows, weeks] = await Promise.all([db.ladder(stage.id), db.weekResults(stage.id).catch(() => [])]);
-  const meRow = rows.find((r) => r.is_me);
-  const isHost = state.home?.me?.is_admin;
-
-  // podium: 2nd, 1st, 3rd
-  const seat = (rank) => {
-    const p = rows[rank - 1];
-    const h = { 1: 128, 2: 92, 3: 66 }[rank];
-    if (!p) return `<div class="plinth p${rank} open"><span class="face">?</span><div class="name">Open seat</div><div class="earn muted">–</div><div class="block" style="--h:${h}px">${rank}</div></div>`;
-    return `<div class="plinth p${rank} ${p.is_me ? "me" : ""}">${face(p)}<div class="name">${esc(p.display_name)}</div>
-      <div class="earn ${tone(p.earnings)}">${signed(p.earnings)}</div><div class="block" style="--h:${h}px">${rank}</div></div>`;
-  };
-
-  // race lanes, bars on a shared zero line
-  const vals = rows.map((r) => Number(r.earnings));
-  const maxPos = Math.max(0, ...vals), maxNeg = Math.max(0, ...vals.map((v) => -v));
-  const span = maxPos + maxNeg || 1, zero = (maxNeg / span) * 100;
-  const prevOrder = rows.filter((r) => r.earnings_prev != null).sort((a, b) => b.earnings_prev - a.earnings_prev).map((r) => r.player_id);
-  const lanes = rows.map((r, i) => {
-    const v = Number(r.earnings), w = (Math.abs(v) / span) * 100;
-    const fill = v >= 0 ? `left:${zero}%;width:${w}%;--origin:left` : `left:${zero - w}%;width:${w}%;--origin:right`;
-    let move = "";
-    const was = prevOrder.indexOf(r.player_id);
-    if (was >= 0 && prevOrder.length === rows.length && was !== i) move = was > i ? `<span class="move up">▲${was - i}</span>` : `<span class="move down">▼${i - was}</span>`;
-    const ahead = rows[i - 1];
-    const sub = i === 0 ? (rows[1] ? `Leading by ${money(v - rows[1].earnings)}` : "Out in front") : `${money(ahead.earnings - v)} behind ${esc(ahead.display_name)}`;
-    return `<div class="lane p${r.rank} ${r.is_me ? "me" : ""}" style="animation-delay:${i * 60}ms">
-      <span class="pos">${r.rank}</span>${face(r)}
-      <div><div class="meta"><b>${esc(r.display_name)}${r.is_me ? " (you)" : ""}</b><strong class="${tone(v)}">${signed(v)}</strong></div>
-        <div class="track" style="--zero:${zero}%"><span class="fill ${v >= 0 ? "up" : "down"}" style="${fill};animation-delay:${200 + i * 80}ms"></span></div>
-        <div class="sub">${move}${sub}</div></div></div>`;
+  const todayNY = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const timeline = [1, 2, 3].map((w) => {
+    const s = new Date(stage.starts_on + "T12:00:00Z"); s.setUTCDate(s.getUTCDate() + (w - 1) * 7);
+    const e = new Date(s); e.setUTCDate(e.getUTCDate() + 4);
+    const si = s.toISOString().slice(0, 10), ei = e.toISOString().slice(0, 10);
+    const now = stage.status === "active" && todayNY >= si && todayNY <= new Date(e.getTime() + 2 * 864e5).toISOString().slice(0, 10);
+    const winner = weeks.find((r) => r.week === w && r.rank === 1);
+    return `<div class="wk ${now ? "now" : ""}"><b>Week ${w}</b>${s.getUTCDate()} to ${dateShort(ei)}
+      <span class="wk-foot">${winner ? `<span class="who"><i style="background:${esc(winner.players?.color)}">${esc(initials(winner.players?.display_name))}</i>Won</span>`
+        : `<span class="up" style="font-weight:700">${w === 1 ? money(stage.starting_cash).replace(".00", "") : "+" + money(stage.weekly_topup).replace(".00", "")}</span>`}</span></div>`;
   }).join("");
 
-  const ends = nyTime(stage.ends_on, 16, 0);
   body.innerHTML = `
-    <div class="countdown"><span>${stage.status === "finished" ? `Stage ${stage.number} finished` : `Stage ${stage.number} ends in`}</span><b data-cd>${stage.status === "finished" ? "Final" : ""}</b></div>
-    <div class="podium">${seat(2)}${seat(1)}${seat(3)}</div>
-    <div class="race">${lanes || `<div class="empty" style="padding:14px 0"><b>No one on the ladder yet</b>Players appear once the stage starts.</div>`}</div>
-    ${isHost && rows.length < 8 ? `<div class="invite-cta"><button class="btn alt block" data-invite>Invite a player</button></div>` : ""}
-    ${[1, 2, 3].map((w) => {
-      const wr = weeks.filter((r) => r.week === w);
-      return wr.length ? `<section class="panel"><div class="panel-h"><h2>Week ${w}</h2><span>${wr[0] ? "Winner: " + esc(wr[0].players?.display_name) : ""}</span></div>
-        <table class="table"><tbody>${wr.map((r) => `<tr class="${r.player_id === state.user?.id ? "me" : ""}">
-          <td><span class="who"><i style="background:${esc(r.players?.color)}">${esc(initials(r.players?.display_name))}</i>${ordinal(r.rank)} ${esc(r.players?.display_name)}</span></td>
-          <td class="${tone(r.earnings)}"><b>${signed(r.earnings)}</b></td></tr>`).join("")}</tbody></table></section>` : "";
-    }).join("")}
-    <p class="note">Earnings this stage, top-ups not counted. Prices refresh every 5 minutes while the market is open. ${dateShort(stage.starts_on)} to ${dateShort(stage.ends_on)}.</p>`;
-
-  body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
-  if (stage.status !== "finished") {
-    const el = body.querySelector("[data-cd]");
-    const tickCd = () => {
-      let s = Math.max(0, Math.floor((ends - Date.now()) / 1000));
-      const d = Math.floor(s / 86400); s %= 86400; const hh = Math.floor(s / 3600); s %= 3600; const mm = Math.floor(s / 60); s %= 60;
-      const two = (n) => String(n).padStart(2, "0");
-      el.innerHTML = `${d}<small>d</small>${two(hh)}<small>h</small>${two(mm)}<small>m</small>${two(s)}<small>s</small>`;
-      if (!document.body.contains(el)) clearInterval(countdownTimer);
-    };
-    tickCd(); countdownTimer = setInterval(tickCd, 1000);
-  }
+    ${played.length > 1 ? `<div class="seg" style="margin-top:12px">${played.map((s) => `<button data-st="${s.id}" aria-pressed="${s.id === stage.id}">Stage ${s.number}</button>`).join("")}</div>` : ""}
+    <div class="countdown"><span>${stage.status === "finished" ? `Stage ${stage.number} result` : `Stage ${stage.number} ends in`}</span><b data-cd>${stage.status === "finished" ? "Final" : ""}</b></div>
+    <section class="panel"><div class="weeks">${timeline}</div></section>
+    ${raceHTML(rows, "earnings")}
+    ${invite(rows)}
+    <p class="note">Three weeks of earnings added up, top-ups not counted. ${dateShort(stage.starts_on)} to ${dateShort(stage.ends_on)}.
+      You start each stage with ${money(stage.starting_cash).replace(".00", "")} and get ${money(stage.weekly_topup).replace(".00", "")} more at the start of weeks 2 and 3.</p>`;
+  body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
+  if (stage.status !== "finished") startCountdown(body.querySelector("[data-cd]"), nyTime(stage.ends_on, 16, 0));
+  bindInvite();
 }
 
 async function seasonView(body, stages) {

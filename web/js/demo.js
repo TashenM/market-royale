@@ -1,5 +1,5 @@
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
-const me = { id: "me", display_name: "Tashen", color: "#2f3beb", is_admin: true };
+const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true };
 const players = [
   me,
   { id: "p2", display_name: "Keegan", color: "#d6531f" },
@@ -42,10 +42,10 @@ curve.push([iso(now), +(equity - deposits).toFixed(2)]);
 
 const ladderRows = () => {
   const rows = [
-    { player_id: "p3", display_name: "Aisha", color: "#0d8f7a", earnings: 71.4, equity: 1171.4, earnings_prev: 52.1 },
-    { player_id: "me", display_name: "Tashen", color: "#2f3beb", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0 },
-    { player_id: "p2", display_name: "Keegan", color: "#d6531f", earnings: 12.85, equity: 1112.85, earnings_prev: -8.2 },
-    { player_id: "p4", display_name: "Liam", color: "#8a3fd1", earnings: -33.6, equity: 1066.4, earnings_prev: -20.4 },
+    { player_id: "p3", display_name: "Aisha", color: "#20c997", earnings: 71.4, equity: 1171.4, earnings_prev: 52.1, week_earnings: 18.2 },
+    { player_id: "me", display_name: "Tashen", color: "#5b5bff", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0, week_earnings: +(equity - deposits - 70.11).toFixed(2) },
+    { player_id: "p2", display_name: "Keegan", color: "#ff8a3d", earnings: 12.85, equity: 1112.85, earnings_prev: -8.2, week_earnings: 51.3 },
+    { player_id: "p4", display_name: "Liam", color: "#d14dd6", earnings: -33.6, equity: 1066.4, earnings_prev: -20.4, week_earnings: -9.75 },
   ].sort((a, b) => b.earnings - a.earnings);
   return rows.map((r, i) => ({ ...r, rank: i + 1, is_me: r.player_id === "me" }));
 };
@@ -85,6 +85,7 @@ export const demo = {
     await wait();
     return {
       stage: { ...stage, week: 2, season }, me,
+      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
       clock: { is_open: true, next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
       positions, queued, curve,
