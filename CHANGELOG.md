@@ -3,6 +3,13 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.4.1 (12 December 2026)
+
+- The group feed now hides which stock was traded, and shows the real amounts instead: how much was bought
+  or sold, and for sales the dollar gain or loss with its percentage. The size tags are gone.
+- Share counts stay hidden too, since amount and shares together would give away the share price.
+- Only filled trades appear, 15 minutes after they fill.
+
 ## 0.4.0 (12 December 2026)
 
 - Activity now opens on a **Group** feed of everyone in the game: who bought or sold which stock, a size band

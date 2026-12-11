@@ -589,7 +589,6 @@ function ago(iso) {
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
   return dateShort(iso.slice(0, 10));
 }
-const SIZE = { small: "Small bet", medium: "Medium bet", big: "Big bet" };
 
 export async function activity(root, params) {
   const tab = params.tab ?? "group";
@@ -606,9 +605,10 @@ function feedItem(e) {
   const av = face({ display_name: e.who.name, color: e.who.color });
   let body = "", cls = "";
   if (e.kind === "trade") {
-    const d = e.data, sym = `<a class="sym" href="#/stock/${esc(d.symbol)}" style="--c:${symColor(d.symbol)}">${esc(d.symbol)}</a>`;
-    if (d.side === "buy") body = `<p>${who} bought ${sym}</p><div class="fi-meta"><span class="pill size-${d.size}">${SIZE[d.size] ?? "Bought"}</span><span>${ago(e.at)}</span></div>`;
-    else body = `<p>${who} ${d.all ? "cashed out of" : "sold some"} ${sym}</p><div class="fi-meta">${d.result != null ? `<span class="chip ${tone(d.result)}">${d.result >= 0 ? "Win" : "Loss"} ${pct(d.result)}</span>` : ""}<span>${ago(e.at)}</span></div>`;
+    const d = e.data, buy = d.side === "buy";
+    const amt = `<span class="amt">${money(d.amount)}</span>`;
+    body = `<p>${who} ${buy ? "bought" : d.all ? "cashed out" : "sold"} ${amt}</p>
+      <div class="fi-meta"><span class="hidden-sym" aria-label="Stock hidden">${icon.lock}Stock hidden</span>${!buy && d.result != null ? `<span class="chip ${tone(d.result)}">${signed(d.result)}${d.result_pct != null ? ` (${pct(d.result_pct)})` : ""}</span>` : ""}<span>${ago(e.at)}</span></div>`;
   } else if (e.kind === "week_win") {
     cls = "win";
     body = `<p>${who} won week ${e.data.week}</p><div class="fi-meta"><span class="chip up">${signed(e.data.earnings)}</span><span>Stage ${e.data.stage}, ${ago(e.at)}</span></div>`;
