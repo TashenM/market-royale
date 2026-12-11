@@ -32,11 +32,16 @@ jobs:
       - name: Apply database changes
         # GitHub's runners have no IPv6, so go through Supabase's IPv4 connection pooler.
         run: |
+          API=https://api.supabase.com/v1/projects/$PROJECT_ID
+          AUTH="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          REGION=$(curl -s -H "$AUTH" "$API" | jq -r '.region // empty')
+          POOLER=$(curl -s -H "$AUTH" "$API/config/database/pooler" | jq -r 'if type=="array" then (.[0].db_host // empty) else empty end')
+          echo "Project region: ${REGION:-unknown}. Pooler from API: ${POOLER:-not available}"
           ENC=$(python3 -c "import os,urllib.parse;print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'],safe=''))")
           echo "::add-mask::$ENC"
-          for HOST in aws-0-us-east-1 aws-1-us-east-1; do
+          for HOST in $POOLER aws-0-$REGION.pooler.supabase.com aws-1-$REGION.pooler.supabase.com aws-2-$REGION.pooler.supabase.com; do
             echo "Trying $HOST"
-            if supabase db push --db-url "postgresql://postgres.$PROJECT_ID:$ENC@$HOST.pooler.supabase.com:5432/postgres" --include-all --yes; then exit 0; fi
+            if supabase db push --remote="postgresql://postgres.$PROJECT_ID:$ENC@$HOST:5432/postgres" --include-all --yes; then exit 0; fi
           done
           exit 1
       - name: Deploy server functions
