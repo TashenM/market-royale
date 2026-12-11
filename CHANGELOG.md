@@ -3,6 +3,16 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.1.1 (11 December 2026)
+
+Invite-only sign-in that needs no emails (Supabase's free plan can't send custom sign-in emails to other people).
+
+- Players join with a one-time invite code, then pick their ladder name, email and password.
+- Sign in with email and password. Your email is never emailed.
+- The host can create invite codes from the profile and share them with the link.
+- Everyone can change their password from the profile.
+- The first player to join becomes the host.
+
 ## 0.1.0 (11 December 2026)
 
 First playable version, for a solo test run.

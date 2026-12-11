@@ -1,5 +1,6 @@
 // Boot and routing.
 import { db } from "./data.js";
+import { CONFIG } from "./config.js";
 import { icon } from "./ui.js";
 import { state, signIn, home, ladderScreen, trade, stock, activity } from "./views.js";
 
@@ -40,7 +41,12 @@ async function render() {
 
 async function start() {
   const session = await db.session();
-  if (!session) { root.innerHTML = `<main class="screen bare"></main>`; signIn(root.querySelector("main")); return; }
+  const preview = CONFIG.demo && /signin|invite/.test(location.search);
+  if (!session || preview) {
+    root.innerHTML = `<main class="screen bare"></main>`;
+    signIn(root.querySelector("main"), /invite/.test(location.search) ? "join" : "in");
+    return;
+  }
   state.user = session.user;
   db.onAuth((s) => { if (!s) location.reload(); });
   window.addEventListener("hashchange", render);

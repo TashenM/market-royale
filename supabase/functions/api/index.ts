@@ -3,11 +3,12 @@
 //   { action: "bars", symbol, range: "1D"|"1W"|"1M"|"3M"|"1Y" }
 //   { action: "buy",  symbol, amount }
 //   { action: "sell", symbol, amount? , qty?, all? }
+//   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
 import { admin, bars, clock, finnhubQuote, livePrice } from "../_shared/market.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-mr-action",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const reply = (body: unknown, status = 200) =>
@@ -15,6 +16,7 @@ const reply = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.headers.get("x-mr-action") === "join") return join(req);
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: auth } = await admin.auth.getUser(jwt);
   const user = auth?.user;
@@ -66,3 +68,34 @@ Deno.serve(async (req) => {
     return reply({ error: "Something went wrong on our side. Try again shortly." }, 500);
   }
 });
+
+// Redeems a one-time invite code and creates the player's account.
+async function join(req: Request) {
+  let b: any = {};
+  try { b = await req.json(); } catch { return reply({ error: "Bad request." }, 400); }
+  const code = String(b.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(.{4})(.{4})$/, "$1-$2");
+  const email = String(b.email ?? "").trim().toLowerCase();
+  const password = String(b.password ?? "");
+  const name = String(b.name ?? "").trim().slice(0, 20);
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return reply({ error: "Invite codes look like K7QM-3XPD." }, 400);
+  if (!name) return reply({ error: "Enter the name other players will see." }, 400);
+  if (!/^\S+@\S+\.\S+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
+  if (password.length < 8) return reply({ error: "Use a password of at least 8 characters." }, 400);
+
+  // claim the code first so two people can't use it at once
+  const now = new Date().toISOString();
+  const stale = new Date(Date.now() - 2 * 60e3).toISOString();
+  const { data: claimed } = await admin.from("invites").update({ claimed_at: now })
+    .eq("code", code).is("used_at", null).gt("expires_at", now)
+    .or(`claimed_at.is.null,claimed_at.lt.${stale}`).select("code").maybeSingle();
+  if (!claimed) return reply({ error: "That invite code isn't valid or has already been used." }, 400);
+
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: name } });
+  if (error || !data.user) {
+    await admin.from("invites").update({ claimed_at: null }).eq("code", code);
+    const taken = /already|registered|exists/i.test(error?.message ?? "");
+    return reply({ error: taken ? "That email already has an account. Sign in instead." : (error?.message ?? "Couldn't create the account.") }, 400);
+  }
+  await admin.from("invites").update({ used_by: data.user.id, used_at: new Date().toISOString() }).eq("code", code);
+  return reply({ ok: true });
+}

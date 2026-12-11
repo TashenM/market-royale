@@ -21,52 +21,55 @@ function marketLine(clock) {
     : `<div class="status"><i></i>Market closed, opens ${whenOpens(clock.next_open)}</div>`;
 }
 
-/* ───────────────────────── sign in ───────────────────────── */
-export function signIn(root) {
-  let email = "";
-  const step1 = () => {
-    root.innerHTML = `<div class="signin">
-      <h1 class="mark">Market<span>Royale</span></h1>
+/* ───────────────────────── sign in / join ───────────────────────── */
+export function signIn(root, mode = "in") {
+  const head = `<h1 class="mark">Market<span>Royale</span></h1>`;
+  if (mode === "in") {
+    root.innerHTML = `<div class="signin">${head}
       <p class="lede">A private stock race between friends. Real prices, play money.</p>
       <form novalidate>
-        <label class="field"><span>Email</span>
-          <input type="email" name="email" autocomplete="email" inputmode="email" required value="${esc(email)}"></label>
-        <p class="msg" aria-live="polite"></p>
-        <button class="btn" type="submit">Send sign-in code</button>
-      </form></div>`;
-    const f = root.querySelector("form"), msg = f.querySelector(".msg");
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      email = f.email.value.trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(email)) { msg.className = "msg err"; msg.textContent = "Enter a valid email address."; return; }
-      const b = f.querySelector("button"); b.disabled = true; b.textContent = "Sending…";
-      try { await db.sendCode(email); step2(); }
-      catch (err) { msg.className = "msg err"; msg.textContent = err.message; b.disabled = false; b.textContent = "Send sign-in code"; }
-    };
-  };
-  const step2 = () => {
-    root.innerHTML = `<div class="signin">
-      <h1 class="mark">Market<span>Royale</span></h1>
-      <p class="lede">We emailed a 6-digit code to <b>${esc(email)}</b>.</p>
-      <form novalidate>
-        <label class="field"><span>Code</span>
-          <input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"></label>
+        <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" inputmode="email"></label>
+        <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password"></label>
         <p class="msg" aria-live="polite"></p>
         <button class="btn" type="submit">Sign in</button>
-        <button class="link" type="button">Use a different email</button>
+        <button class="link" type="button">I have an invite code</button>
       </form></div>`;
     const f = root.querySelector("form"), msg = f.querySelector(".msg");
-    f.code.focus();
-    f.code.oninput = () => { f.code.value = f.code.value.replace(/\D/g, ""); if (f.code.value.length === 6) f.requestSubmit(); };
-    f.querySelector(".link").onclick = step1;
+    f.querySelector(".link").onclick = () => signIn(root, "join");
     f.onsubmit = async (e) => {
       e.preventDefault();
       const b = f.querySelector(".btn"); b.disabled = true; b.textContent = "Signing in…";
-      try { await db.verify(email, f.code.value.trim()); location.hash = "#/"; location.reload(); }
+      try { await db.signIn(f.email.value.trim().toLowerCase(), f.password.value); location.hash = "#/"; location.reload(); }
       catch (err) { msg.className = "msg err"; msg.textContent = err.message; b.disabled = false; b.textContent = "Sign in"; }
     };
+    return;
+  }
+  const code = new URLSearchParams(location.search).get("invite") ?? "";
+  root.innerHTML = `<div class="signin">${head}
+    <p class="lede">Enter the invite code you were sent, then set up your player.</p>
+    <form novalidate>
+      <label class="field"><span>Invite code</span><input name="code" class="code-input" style="letter-spacing:.18em" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" value="${esc(code)}"></label>
+      <label class="field"><span>Your name on the ladder</span><input name="name" maxlength="20" autocomplete="nickname"></label>
+      <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" inputmode="email"></label>
+      <label class="field"><span>Choose a password</span><input type="password" name="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></label>
+      <p class="msg" aria-live="polite">Your email is only used to sign in. Market Royale never emails you.</p>
+      <button class="btn" type="submit">Join the game</button>
+      <button class="link" type="button">I already have an account</button>
+    </form></div>`;
+  const f = root.querySelector("form"), msg = f.querySelector(".msg");
+  f.code.oninput = () => {
+    const v = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    f.code.value = v.length > 4 ? v.slice(0, 4) + "-" + v.slice(4) : v;
   };
-  step1();
+  f.querySelector(".link").onclick = () => signIn(root, "in");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const b = f.querySelector(".btn"); b.disabled = true; b.textContent = "Joining…";
+    try {
+      await db.join({ code: f.code.value, name: f.name.value.trim(), email: f.email.value.trim().toLowerCase(), password: f.password.value });
+      history.replaceState(null, "", location.pathname + "#/"); location.reload();
+    } catch (err) { msg.className = "msg err"; msg.textContent = err.message; b.disabled = false; b.textContent = "Join the game"; }
+  };
 }
 
 /* ───────────────────────── home ───────────────────────── */
@@ -463,6 +466,8 @@ function profileSheet(me) {
       <label class="field"><span>Name</span><input name="n" maxlength="20" value="${esc(me.display_name)}"></label>
       <div class="field"><span>Colour</span><div class="swatches">${SWATCHES.map((c) => `<button style="background:${c}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${c === color}"></button>`).join("")}</div></div>
       <button class="btn save" style="width:100%;margin-top:22px">Save</button>
+      ${me.is_admin ? `<button class="btn alt invite" style="width:100%;margin-top:10px">Invite a player</button>` : ""}
+      <button class="btn alt pw" style="width:100%;margin-top:10px">Change password</button>
       <button class="btn alt out" style="width:100%;margin-top:10px">Sign out</button>
       <p class="sub" style="text-align:center;margin-top:16px;font-size:13px">Market Royale ${esc(CONFIG.version)}</p>`;
     el.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { color = b.dataset.c; el.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", x === b)); });
@@ -473,5 +478,48 @@ function profileSheet(me) {
       catch (e) { toast(e.message); }
     };
     el.querySelector(".out").onclick = async () => { await db.signOut(); location.hash = "#/"; location.reload(); };
+    el.querySelector(".pw").onclick = () => { close(); setTimeout(passwordSheet, 300); };
+    el.querySelector(".invite")?.addEventListener("click", () => { close(); setTimeout(inviteSheet, 300); });
+  });
+}
+
+function passwordSheet() {
+  sheet((el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>Change password</h2>
+      <label class="field"><span>New password</span><input type="password" name="p1" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <label class="field"><span>Type it again</span><input type="password" name="p2" autocomplete="new-password"></label>
+      <p class="msg" aria-live="polite"></p>
+      <button class="btn" style="width:100%;margin-top:12px">Change password</button>`;
+    const msg = el.querySelector(".msg");
+    el.querySelector(".btn").onclick = async () => {
+      const p1 = el.querySelector("[name=p1]").value, p2 = el.querySelector("[name=p2]").value;
+      msg.className = "msg err";
+      if (p1.length < 8) return (msg.textContent = "Use at least 8 characters.");
+      if (p1 !== p2) return (msg.textContent = "The two passwords don't match.");
+      try { await db.changePassword(p1); toast("Password changed"); close(); }
+      catch (e) { msg.textContent = e.message; }
+    };
+  });
+}
+
+function inviteSheet() {
+  sheet(async (el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>Invite a player</h2>
+      <p class="sub">Each code works once and expires in 14 days.</p>
+      <div class="amount num" style="font-size:44px;letter-spacing:.06em">…</div>
+      <p class="amount-note">Send them this code and the link to the game.</p>
+      <button class="btn share" style="width:100%" disabled>Share invite</button>
+      <button class="btn alt copy" style="width:100%;margin-top:10px" disabled>Copy invite</button>`;
+    let code;
+    try { code = await db.createInvite(); }
+    catch (e) { el.querySelector(".amount").textContent = ""; el.querySelector(".amount-note").textContent = e.message; return; }
+    const link = location.origin + location.pathname;
+    const text = `Join me on Market Royale, a private stock race. Open ${link} and tap "I have an invite code". Your code: ${code}`;
+    el.querySelector(".amount").textContent = code;
+    const share = el.querySelector(".share"), copy = el.querySelector(".copy");
+    share.disabled = copy.disabled = false;
+    if (!navigator.share) share.classList.add("hide");
+    share.onclick = () => navigator.share({ title: "Market Royale invite", text }).catch(() => {});
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Invite copied"); } catch { toast("Couldn't copy. Write the code down instead."); } };
   });
 }

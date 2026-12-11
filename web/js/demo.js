@@ -76,8 +76,10 @@ const orders = [
 export const demo = {
   async session() { return { user: { id: "me", email: "tashen@example.com" } }; },
   onAuth() {},
-  async sendCode() { await wait(500); },
-  async verify() { await wait(500); },
+  async signIn() { await wait(500); },
+  async join() { await wait(700); },
+  async changePassword() { await wait(400); },
+  async createInvite() { await wait(300); return "K7QM-3XPD"; },
   async signOut() {},
   async home() {
     await wait();

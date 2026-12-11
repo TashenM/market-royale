@@ -13,7 +13,5 @@ These are done once, by hand. Everything after this publishes automatically when
 2. SQL Editor, run once so the 5-minute game clock can call the server:
    `select vault.create_secret('<RUN_TOKEN value>', 'run_token');`
 3. Authentication > Sign In / Providers > Email: keep Email enabled. Turn **off** "Allow new users to sign up".
-4. Authentication > Emails > **Magic Link** template. Subject `Your Market Royale code`, body:
-   `<p>Your sign-in code is <strong>{{ .Token }}</strong>.</p><p>It works for one hour. If you didn't ask for it, ignore this email.</p>`
-5. Add a player: Authentication > Users > Add user > Create new user. Enter their email and tick **Auto Confirm User**.
-   They then sign in with a code sent to that email.
+4. Nothing else. Players never get emails: they join with a one-time invite code (the host makes these from the
+   profile screen in the app) and sign in with email and password. The first player to join becomes the host.

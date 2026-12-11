@@ -27,18 +27,25 @@ async function api(body) {
 export const db = CONFIG.demo ? demo : {
   async session() { return (await sb.auth.getSession()).data.session; },
   onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => cb(s)); },
-  async sendCode(email) {
-    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-    if (error) {
-      if (/signups? not allowed|not found|user/i.test(error.message)) throw new Error("That email isn't on the player list. Ask the game's host for an invite.");
-      if (/rate|seconds/i.test(error.message)) throw new Error("Too many codes requested. Wait a minute and try again.");
-      throw new Error(error.message);
-    }
+  async signIn(email, password) {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(/invalid/i.test(error.message) ? "That email and password don't match." : error.message);
   },
-  async verify(email, token) {
-    const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
-    if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code didn't work. Check it, or send a new one." : error.message);
+  async join(fields) {
+    const r = await fetch(`${CONFIG.url}/functions/v1/api`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CONFIG.key, "x-mr-action": "join" },
+      body: JSON.stringify(fields),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Couldn't join. Try again.");
+    await this.signIn(fields.email, fields.password);
   },
+  async changePassword(password) {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw new Error(/same|different/i.test(error.message) ? "Pick a password you haven't used here before." : error.message);
+  },
+  createInvite: async () => must(await sb.rpc("create_invite")),
   signOut: () => sb.auth.signOut(),
 
   home: async () => must(await sb.rpc("my_home")),

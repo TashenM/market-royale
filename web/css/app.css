@@ -315,7 +315,8 @@ a { color: inherit; }
 .field input { width: 100%; height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); padding: 0 14px; font-size: 17px; outline: none; }
 .field input:focus { border-color: var(--brand); }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-.swatches button { width: 38px; height: 38px; border-radius: 50%; }
+.swatches button { width: 34px; height: 34px; border-radius: 50%; }
+.swatches { gap: 9px; }
 .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
 
 /* ── sign in ── */
