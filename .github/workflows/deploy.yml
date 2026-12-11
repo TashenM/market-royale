@@ -39,13 +39,13 @@ jobs:
           echo "Project region: ${REGION:-unknown}. Pooler from API: ${POOLER:-not available}"
           ENC=$(python3 -c "import os,urllib.parse;print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'],safe=''))")
           echo "::add-mask::$ENC"
-          for HOST in $POOLER aws-0-$REGION.pooler.supabase.com aws-1-$REGION.pooler.supabase.com aws-2-$REGION.pooler.supabase.com; do
+          for HOST in $POOLER aws-2-$REGION.pooler.supabase.com aws-0-$REGION.pooler.supabase.com aws-1-$REGION.pooler.supabase.com aws-2-$REGION.pooler.supabase.com; do
             echo "Trying $HOST"
             if supabase db push --remote="postgresql://postgres.$PROJECT_ID:$ENC@$HOST:5432/postgres" --include-all --yes; then exit 0; fi
           done
           exit 1
       - name: Deploy server functions
-        run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api
+        run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api --yes
 
   website:
     needs: backend
