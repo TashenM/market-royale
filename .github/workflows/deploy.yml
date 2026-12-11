@@ -30,7 +30,15 @@ jobs:
       - name: Link project
         run: supabase link --project-ref "$PROJECT_ID"
       - name: Apply database changes
-        run: supabase db push --remote --include-all --yes
+        # GitHub's runners have no IPv6, so go through Supabase's IPv4 connection pooler.
+        run: |
+          ENC=$(python3 -c "import os,urllib.parse;print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'],safe=''))")
+          echo "::add-mask::$ENC"
+          for HOST in aws-0-us-east-1 aws-1-us-east-1; do
+            echo "Trying $HOST"
+            if supabase db push --db-url "postgresql://postgres.$PROJECT_ID:$ENC@$HOST.pooler.supabase.com:5432/postgres" --include-all --yes; then exit 0; fi
+          done
+          exit 1
       - name: Deploy server functions
         run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api
 
