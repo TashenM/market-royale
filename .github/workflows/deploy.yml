@@ -28,9 +28,9 @@ jobs:
         with:
           version: latest
       - name: Link project
-        run: supabase link --project-ref "$PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$PROJECT_ID"
       - name: Apply database changes
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD" --include-all --yes
+        run: supabase db push --remote --include-all --yes
       - name: Deploy server functions
         run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api
 
