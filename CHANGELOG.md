@@ -3,6 +3,16 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.4.0 (12 December 2026)
+
+- Activity now opens on a **Group** feed of everyone in the game: who bought or sold which stock, a size band
+  (small, medium or big bet, relative to that player's portfolio), wins and losses on sales as a percentage,
+  weekly and stage winners, and new players joining. Amounts, share counts and waiting orders stay private.
+- Trades appear in the feed 15 minutes after they fill, so moves can't be copied instantly.
+- React to any feed item with 🔥 👀 😂 💀 👏.
+- Your own history moved under **Mine**, with This stage and All time.
+- The explanation text under the ladder is gone; it will live in the welcome guide.
+
 ## 0.3.0 (11 December 2026)
 
 The week becomes the race you play; the stage sits behind it.

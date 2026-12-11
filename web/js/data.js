@@ -84,5 +84,7 @@ export const db = CONFIG.demo ? demo : {
     ]);
     return { orders: must(orders), cash: must(cash) };
   },
+  feed: async (before) => must(await sb.rpc("group_feed", { p_before: before ?? null, p_limit: 60 })),
+  react: async (key, emoji) => must(await sb.rpc("react", { p_key: key, p_emoji: emoji })),
   async saveProfile(id, patch) { must(await sb.from("players").update(patch).eq("id", id)); },
 };

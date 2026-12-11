@@ -302,8 +302,7 @@ export async function ladderScreen(root, params) {
     body.innerHTML = `
       <div class="countdown"><span>Week ${wk.n} closes in</span><b data-cd></b></div>
       ${raceHTML(rows, "week_earnings")}
-      ${invite(rows)}
-      <p class="note">Earnings since Monday, top-ups not counted. The week is decided at Friday's close, then a fresh week starts on Monday.</p>`;
+      ${invite(rows)}`;
     startCountdown(body.querySelector("[data-cd]"), new Date(wk.ends_at));
     return bindInvite();
   }
@@ -329,9 +328,7 @@ export async function ladderScreen(root, params) {
     <div class="countdown"><span>${stage.status === "finished" ? `Stage ${stage.number} result` : `Stage ${stage.number} ends in`}</span><b data-cd>${stage.status === "finished" ? "Final" : ""}</b></div>
     <section class="panel"><div class="weeks">${timeline}</div></section>
     ${raceHTML(rows, "earnings")}
-    ${invite(rows)}
-    <p class="note">Three weeks of earnings added up, top-ups not counted. ${dateShort(stage.starts_on)} to ${dateShort(stage.ends_on)}.
-      You start each stage with ${money(stage.starting_cash).replace(".00", "")} and get ${money(stage.weekly_topup).replace(".00", "")} more at the start of weeks 2 and 3.</p>`;
+    ${invite(rows)}`;
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
   if (stage.status !== "finished") startCountdown(body.querySelector("[data-cd]"), nyTime(stage.ends_on, 16, 0));
   bindInvite();
@@ -362,8 +359,7 @@ async function seasonView(body, stages) {
           ${sIds.map((id) => { const x = results.find((z) => z.stage_id === id && z.player_id === r.player_id); return `<td class="muted">${x ? Number(x.points) : "–"}</td>`; }).join("")}
           <td><b>${Number(r.points)}</b></td></tr>`).join("")}</tbody>
       </table>
-    </section>
-    <p class="note">Each stage gives points by finishing place: 10 for 1st, then 7, 5, 3 and 1. Points are added when a stage ends, and the season goes to whoever has the most after Stage 4.</p>`;
+    </section>`;
 }
 
 /* ───────────────────────── trade (search) ───────────────────────── */
@@ -584,12 +580,81 @@ function orderSheet({ side, symbol, name, price, pos, after }) {
 }
 
 /* ───────────────────────── activity ───────────────────────── */
+const EMOJI = ["🔥", "👀", "😂", "💀", "👏"];
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  return dateShort(iso.slice(0, 10));
+}
+const SIZE = { small: "Small bet", medium: "Medium bet", big: "Big bet" };
+
 export async function activity(root, params) {
-  const scope = params.scope ?? "stage";
+  const tab = params.tab ?? "group";
   root.innerHTML = `<header class="bar"><h1>Activity</h1></header>
-    <div class="seg" role="group"><button data-s="stage" aria-pressed="${scope === "stage"}">This stage</button><button data-s="all" aria-pressed="${scope === "all"}">All time</button></div>
+    <div class="seg" role="group"><button data-tab="group" aria-pressed="${tab === "group"}">Group</button><button data-tab="mine" aria-pressed="${tab === "mine"}">Mine</button></div>
     <div class="act"><div class="panel skeleton" style="height:240px"></div></div>`;
-  root.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => activity(root, { scope: b.dataset.s }));
+  root.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => activity(root, { tab: b.dataset.tab }));
+  if (tab === "group") return groupFeed(root.querySelector(".act"));
+  return myActivity(root.querySelector(".act"), params.scope ?? "stage", (scope) => activity(root, { tab: "mine", scope }));
+}
+
+function feedItem(e) {
+  const who = `<b>${esc(e.who.me ? "You" : e.who.name)}</b>`;
+  const av = face({ display_name: e.who.name, color: e.who.color });
+  let body = "", cls = "";
+  if (e.kind === "trade") {
+    const d = e.data, sym = `<a class="sym" href="#/stock/${esc(d.symbol)}" style="--c:${symColor(d.symbol)}">${esc(d.symbol)}</a>`;
+    if (d.side === "buy") body = `<p>${who} bought ${sym}</p><div class="fi-meta"><span class="pill size-${d.size}">${SIZE[d.size] ?? "Bought"}</span><span>${ago(e.at)}</span></div>`;
+    else body = `<p>${who} ${d.all ? "cashed out of" : "sold some"} ${sym}</p><div class="fi-meta">${d.result != null ? `<span class="chip ${tone(d.result)}">${d.result >= 0 ? "Win" : "Loss"} ${pct(d.result)}</span>` : ""}<span>${ago(e.at)}</span></div>`;
+  } else if (e.kind === "week_win") {
+    cls = "win";
+    body = `<p>${who} won week ${e.data.week}</p><div class="fi-meta"><span class="chip up">${signed(e.data.earnings)}</span><span>Stage ${e.data.stage}, ${ago(e.at)}</span></div>`;
+  } else if (e.kind === "stage_win") {
+    cls = "win big";
+    body = `<p>${who} won Stage ${e.data.stage}</p><div class="fi-meta"><span class="chip up">${signed(e.data.earnings)}</span><span>+${Number(e.data.points)} points, ${ago(e.at)}</span></div>`;
+  } else {
+    cls = "quiet";
+    body = `<p>${who} joined the game</p><div class="fi-meta"><span>${ago(e.at)}</span></div>`;
+  }
+  const r = e.reactions || {};
+  const chips = EMOJI.filter((x) => r[x]?.n).map((x) => `<button class="react ${r[x].mine ? "mine" : ""}" data-e="${x}" aria-label="${x} ${r[x].n}">${x}<span>${r[x].n}</span></button>`).join("");
+  return `<article class="fi ${cls}" data-key="${esc(e.key)}">${av}<div class="fi-body">${body}
+    <div class="reacts">${chips}<button class="react add" aria-label="Add a reaction" aria-expanded="false">+</button>
+      <span class="picker hide">${EMOJI.map((x) => `<button data-e="${x}" aria-label="React ${x}">${x}</button>`).join("")}</span></div></div></article>`;
+}
+
+async function groupFeed(host) {
+  let items;
+  try { items = await db.feed(); } catch (e) { host.innerHTML = `<div class="panel"><div class="empty"><b>The feed didn't load</b>${esc(e.message)}</div></div>`; return; }
+  if (!items.length) { host.innerHTML = `<div class="panel"><div class="empty"><b>Quiet so far</b>Trades from everyone in the game show up here.</div></div>`; return; }
+  let lastDay = "", html = "";
+  for (const e of items) { const d = day(e.at); if (d !== lastDay) { html += `<div class="day feed-day">${d}</div>`; lastDay = d; } html += feedItem(e); }
+  host.innerHTML = `<div class="feed">${html}</div>`;
+
+  host.onclick = async (ev) => {
+    const art = ev.target.closest(".fi"); if (!art) return;
+    const add = ev.target.closest(".add");
+    if (add) {
+      const pk = art.querySelector(".picker"); pk.classList.toggle("hide");
+      add.setAttribute("aria-expanded", String(!pk.classList.contains("hide")));
+      return;
+    }
+    const b = ev.target.closest("[data-e]"); if (!b) return;
+    const key = art.dataset.key, em = b.dataset.e;
+    const e = items.find((x) => x.key === key); e.reactions ??= {};
+    const cur = e.reactions[em] ?? { n: 0, mine: false };
+    e.reactions[em] = cur.mine ? { n: cur.n - 1, mine: false } : { n: cur.n + 1, mine: true };   // optimistic
+    if (!e.reactions[em].n) delete e.reactions[em];
+    art.outerHTML = feedItem(e);
+    navigator.vibrate?.(8);
+    try { await db.react(key, em); } catch (err) { toast(err.message); }
+  };
+}
+
+async function myActivity(host, scope, rescope) {
   const [{ orders, cash }, h] = await Promise.all([db.activity(), state.home ? state.home : refreshHome()]);
   const sid = h?.stage?.id;
   const inScope = (x) => scope === "all" || x.accounts?.stage_id === sid;
@@ -607,13 +672,15 @@ export async function activity(root, params) {
   let lastDay = "", list = "";
   for (const it of items) { const d = day(it.at); if (d !== lastDay) { list += `<div class="day">${d}</div>`; lastDay = d; } list += it.html; }
 
-  root.querySelector(".act").innerHTML = `
+  host.innerHTML = `
+    <div class="subseg"><button data-s="stage" aria-pressed="${scope === "stage"}">This stage</button><button data-s="all" aria-pressed="${scope === "all"}">All time</button></div>
     <div class="stats">
       <div class="stat"><span>Trades</span><b>${done}</b><small>${scope === "stage" ? "this stage" : "all time"}</small></div>
       <div class="stat"><span>Best sale</span><b class="${best ? tone(best.realized) : ""}">${best ? signed(best.realized) : "–"}</b><small>${best ? esc(best.symbol) : "No sales yet"}</small></div>
       <div class="stat"><span>Worst sale</span><b class="${worst ? tone(worst.realized) : ""}">${worst ? signed(worst.realized) : "–"}</b><small>${worst ? esc(worst.symbol) : sells.length ? "Needs two sales" : "No sales yet"}</small></div>
     </div>
     <section class="panel">${items.length ? list : `<div class="empty"><b>No activity yet</b>Your buys, sales and top-ups will show up here.</div>`}</section>`;
+  host.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => rescope(b.dataset.s));
 }
 
 function orderRow(o) {

@@ -139,4 +139,19 @@ export const demo = {
     ] };
   },
   async saveProfile(_id, patch) { Object.assign(me, patch); },
+  async feed() {
+    await wait(200);
+    const W = (id, name, color) => ({ id, name, color, me: id === "me" });
+    const K = W("p2", "Keegan", "#ff8a3d"), A = W("p3", "Aisha", "#20c997"), L = W("p4", "Liam", "#d14dd6"), T = W("me", "Tashen", "#5b5bff");
+    return [
+      { key: "o:120", at: iso(now - 18 * 60e3), kind: "trade", who: K, data: { side: "buy", symbol: "TSLA", size: "big" }, reactions: { "🔥": { n: 2, mine: true }, "👀": { n: 1 } } },
+      { key: "o:119", at: iso(now - 52 * 60e3), kind: "trade", who: A, data: { side: "sell", symbol: "NVDA", result: 12.4, all: true }, reactions: { "👏": { n: 3 } } },
+      { key: "o:118", at: iso(now - 3.2 * 3600e3), kind: "trade", who: T, data: { side: "buy", symbol: "PLTR", size: "medium" }, reactions: {} },
+      { key: "o:117", at: iso(now - 5 * 3600e3), kind: "trade", who: L, data: { side: "sell", symbol: "COIN", result: -6.8 }, reactions: { "💀": { n: 2 }, "😂": { n: 1 } } },
+      { key: "w:1:1", at: iso(now - 26 * 3600e3), kind: "week_win", who: A, data: { week: 1, stage: 1, earnings: 40.2 }, reactions: { "🔥": { n: 3 }, "👏": { n: 2, mine: true } } },
+      { key: "o:110", at: iso(now - 28 * 3600e3), kind: "trade", who: K, data: { side: "buy", symbol: "AMD", size: "small" }, reactions: {} },
+      { key: "j:p4", at: iso(now - 50 * 3600e3), kind: "joined", who: L, data: {}, reactions: { "👏": { n: 1 } } },
+    ];
+  },
+  async react() { await wait(100); return true; },
 };
