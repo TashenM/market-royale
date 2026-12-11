@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
       - name: Link project
         run: supabase link --project-ref "$PROJECT_ID"
       - name: Apply database changes
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
       - name: Write live settings
         run: |
           VERSION=$(cat VERSION)
