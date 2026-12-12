@@ -3,7 +3,7 @@
 //  - fills orders that waited for the open, at the opening price
 //  - refreshes prices of everything held, and takes official closing prices after 4 pm New York
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
-import { admin, assets, clock, finnhubQuote, snapshots } from "../_shared/market.ts";
+import { admin, assets, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
 
 const TOKEN = Deno.env.get("RUN_TOKEN") ?? "";
 
@@ -97,7 +97,23 @@ Deno.serve(async (req) => {
       log.push(`closing prices ${rows.length}/${symbols.length}`);
     }
 
-    // 6. weeks, stages, top-ups
+    // 6. logos: a few per run, stocks people hold or trade first, then the popular list, then the rest
+    {
+      const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "KO", "DIS"];
+      const { data: traded } = await admin.from("orders").select("symbol").order("id", { ascending: false }).limit(200);
+      const first = [...new Set([...symbols, ...(traded ?? []).map((r) => r.symbol), ...POPULAR])];
+      const { data: todo1 } = await admin.from("assets").select("symbol").in("symbol", first).is("logo_checked", null);
+      let todo = (todo1 ?? []).map((r) => r.symbol);
+      if (todo.length < 12) {
+        const { data: todo2 } = await admin.from("assets").select("symbol").is("logo_checked", null).not("symbol", "like", "%.%").order("symbol").limit(12 - todo.length);
+        todo = todo.concat((todo2 ?? []).map((r) => r.symbol));
+      }
+      let got = 0;
+      for (const sym of todo.slice(0, 12)) { if (await saveLogo(sym)) got++; await sleep(1100); }
+      if (todo.length) log.push(`logos ${got}/${Math.min(todo.length, 12)}`);
+    }
+
+    // 7. weeks, stages, top-ups
     const afterClose = !ck.is_open && ny.minutes >= 16 * 60 + 5 && (await meta("closed_for")) === ny.date;
     const { data: adv, error } = await admin.rpc("mr_advance", { p_after_close: afterClose });
     if (error) throw new Error("advance: " + error.message);

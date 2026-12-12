@@ -8,7 +8,7 @@ export const state = { home: null, user: null, counted: false, scope: "week" };
 const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "SPY", "QQQ", "KO", "DIS"];
 const SWATCHES = ["#5b5bff", "#ff5f82", "#20c997", "#f2b632", "#8a4dff", "#1fa2ff", "#ff8a3d", "#d14dd6"];
 
-const tile = (s) => `<span class="tile" style="--c:${symColor(s)}" aria-hidden="true">${esc(s.slice(0, 4))}</span>`;
+const tile = (s) => `<span class="tile" data-sym="${esc(s)}" style="--c:${symColor(s)}" aria-hidden="true">${esc(s.slice(0, 4))}</span>`;
 const face = (p, cls = "face") => `<span class="${cls}" style="background:${esc(p?.color || "#555")}">${esc(initials(p?.display_name))}</span>`;
 const avatar = (p) => `<span class="avatar" style="background:${esc(p?.color || "#555")}">${esc(initials(p?.display_name))}</span>`;
 const go = (h) => { location.hash = h; };

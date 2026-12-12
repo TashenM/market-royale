@@ -52,6 +52,19 @@ export const finnhubQuote = (symbol: string): Promise<Quote> =>
   getJSON(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FKEY}`);
 
 /** A price fresh enough to trade on right now, or null. */
+// Company logo URL ("" when Finnhub has none, e.g. most ETFs).
+export async function finnhubLogo(symbol: string): Promise<string> {
+  const p = await getJSON(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${FKEY}`);
+  return typeof p?.logo === "string" && p.logo.startsWith("https://") ? p.logo : "";
+}
+export async function saveLogo(symbol: string): Promise<string | null> {
+  try {
+    const logo = await finnhubLogo(symbol);
+    await admin.from("assets").update({ logo: logo || null, logo_checked: new Date().toISOString() }).eq("symbol", symbol);
+    return logo || null;
+  } catch { return null; }
+}
+
 export async function livePrice(symbol: string): Promise<{ price: number; source: string; at: number } | null> {
   const now = Date.now() / 1000;
   try {

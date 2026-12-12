@@ -4,7 +4,7 @@
 //   { action: "buy",  symbol, amount }
 //   { action: "sell", symbol, amount? , qty?, all? }
 //   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
-import { admin, bars, clock, finnhubQuote, livePrice } from "../_shared/market.ts";
+import { admin, bars, clock, finnhubQuote, saveLogo, livePrice } from "../_shared/market.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -32,9 +32,10 @@ Deno.serve(async (req) => {
       case "quote": {
         const [q, asset] = await Promise.all([
           finnhubQuote(symbol).catch(() => null),
-          admin.from("assets").select("symbol,name,exchange").eq("symbol", symbol).maybeSingle(),
+          admin.from("assets").select("symbol,name,exchange,logo,logo_checked").eq("symbol", symbol).maybeSingle(),
         ]);
         if (!asset.data) return reply({ error: "That stock is not available." }, 404);
+        if (!asset.data.logo_checked) asset.data.logo = await saveLogo(symbol);
         return reply({ ...asset.data, quote: q && q.c > 0 ? q : null });
       }
       case "bars":

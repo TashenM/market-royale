@@ -616,3 +616,9 @@ a { color: inherit; }
 .fi p .amt { color: var(--ink); font-weight: 850; font-variant-numeric: tabular-nums; }
 .hidden-sym { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 0 7px; border-radius: 8px; background: var(--surface-2); color: var(--ink-3); font-weight: 700; }
 .hidden-sym svg { width: 12px; height: 12px; }
+
+/* 0.5: company logos on stock tiles. The letters stay underneath as the fallback. */
+.tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 18%; border-radius: inherit; opacity: 0; transition: opacity .2s; }
+.tile.has-logo { background: #fff; color: transparent; box-shadow: inset 0 0 0 1px rgba(10,14,40,.08); }
+.tile.has-logo > img { opacity: 1; }
+[data-theme="dark"] .tile.has-logo { box-shadow: 0 0 0 1px rgba(255,255,255,.1); }

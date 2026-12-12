@@ -171,3 +171,45 @@ export function theme(set) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#070a20" : "#f1f2fa");
   return t;
 }
+
+/* Stock logos: any .tile[data-sym] on the page gets its company logo once we know it.
+   The letter tile stays underneath, so a missing or broken logo simply shows the letters. */
+const LOGO_KEY = "mr.logos.v1";
+let logoCache = {};
+try { logoCache = JSON.parse(localStorage.getItem(LOGO_KEY) || "{}"); } catch { /* private mode */ }
+const pending = new Set();
+let timer = 0;
+
+function paint(el) {
+  const url = logoCache[el.dataset.sym];
+  if (!url || el.dataset.logo) return;
+  el.dataset.logo = "1";
+  const img = new Image();
+  img.alt = ""; img.decoding = "async"; img.referrerPolicy = "no-referrer";
+  img.onload = () => el.classList.add("has-logo");
+  img.onerror = () => { img.remove(); el.classList.remove("has-logo"); };
+  img.src = url;
+  el.append(img);
+}
+
+export function startLogos(getLogos) {
+  const scan = (root) => {
+    root.querySelectorAll?.(".tile[data-sym]").forEach((el) => {
+      const sym = el.dataset.sym;
+      if (sym in logoCache) paint(el); else pending.add(sym);
+    });
+    if (pending.size && !timer) timer = setTimeout(flush, 60);
+  };
+  async function flush() {
+    const syms = [...pending]; pending.clear(); timer = 0;
+    try {
+      const rows = await getLogos(syms);
+      for (const r of rows) if (r.logo_checked) logoCache[r.symbol] = r.logo || "";
+      try { localStorage.setItem(LOGO_KEY, JSON.stringify(logoCache)); } catch { /* full or private */ }
+    } catch { return; }
+    document.querySelectorAll(".tile[data-sym]").forEach(paint);
+  }
+  new MutationObserver((muts) => { for (const m of muts) m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)); })
+    .observe(document.body, { childList: true, subtree: true });
+  scan(document);
+}

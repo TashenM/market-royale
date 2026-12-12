@@ -153,5 +153,10 @@ export const demo = {
       { key: "j:p4", at: iso(now - 50 * 3600e3), kind: "joined", who: L, data: {}, reactions: { "👏": { n: 1 } } },
     ];
   },
+  async logos(symbols) {
+    await wait(80);
+    return symbols.map((symbol) => ({ symbol, logo_checked: true,
+      logo: ["SPY", "QQQ"].includes(symbol) ? null : `https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/${symbol}.png` }));
+  },
   async react() { await wait(100); return true; },
 };

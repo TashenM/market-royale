@@ -3,6 +3,14 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.5.0 (12 December 2026)
+
+- Stock badges now show the company's logo (from Finnhub's company profiles). Stocks without one, mostly ETFs,
+  keep the coloured letter badge, which also shows while a logo loads or if it fails.
+- The server fetches each logo once and saves it: stocks people hold or trade first, then the popular list,
+  then the rest of the list a few at a time. Opening a stock fetches its logo straight away if it's new.
+- The app remembers logos on the phone, so they appear instantly after the first time.
+
 ## 0.4.1 (12 December 2026)
 
 - The group feed now hides which stock was traded, and shows the real amounts instead: how much was bought

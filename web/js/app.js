@@ -1,7 +1,7 @@
 // Boot and routing.
 import { db } from "./data.js";
 import { CONFIG } from "./config.js";
-import { icon, theme } from "./ui.js";
+import { icon, theme, startLogos } from "./ui.js";
 import { state, signIn, home, ladderScreen, trade, stock, activity } from "./views.js";
 
 const root = document.getElementById("app");
@@ -41,6 +41,7 @@ async function render() {
 
 async function start() {
   theme();
+  startLogos((syms) => db.logos(syms));
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => theme());
   const session = await db.session();
   const preview = CONFIG.demo && /signin|invite/.test(location.search);

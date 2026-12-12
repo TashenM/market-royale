@@ -68,6 +68,7 @@ export const db = CONFIG.demo ? demo : {
     for (const a of [...exact, ...(bySym.data ?? []), ...(byName.data ?? [])]) if (!seen.has(a.symbol)) { seen.add(a.symbol); out.push(a); }
     return out.slice(0, 25);
   },
+  logos: async (symbols) => must(await sb.from("assets").select("symbol,logo,logo_checked").in("symbol", symbols)),
   names: async (symbols) => must(await sb.from("assets").select("symbol,name").in("symbol", symbols)),
   prices: async (symbols) => must(await sb.from("prices").select("*").in("symbol", symbols)),
 
