@@ -3,6 +3,17 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.8.0 (12 December 2026)
+
+- **Ladder rows redesigned as a broker's watchlist.** Each player shows their ticker, a mini candlestick chart of
+  how their earnings moved, their earnings and today's move (or "Market closed").
+- **Ranks are card tiers:** a black card with a moving hologram for 1st, platinum for 2nd, gold for 3rd.
+  The leader's row is a spotlight with a prismatic border, a "Leader" ribbon and a crown.
+- **New home card that tells you where you stand,** with a title that changes with your situation:
+  "Defend the lead" when you're 1st, "Within reach" or "Watch your back" otherwise. It shows what you need to gain
+  to take the next rank and how close the player behind you is, with a pulsing warning when it's a close call.
+- The side strip on ladder rows is gone.
+
 ## 0.7.0 (12 December 2026)
 
 - **The Exchange.** The ladder is redesigned as a trading floor where the players are the stocks:

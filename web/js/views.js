@@ -95,7 +95,8 @@ function nyWeekday() {
 export async function home(root) {
   clearInterval(homeTimer);
   if (!state.home) root.innerHTML = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span></div><div class="arena skeleton" style="height:430px"></div>`;
-  const [h, ladder] = await Promise.all([refreshHome(), db.ladder().catch(() => [])]);
+  const [h, ladder, roster] = await Promise.all([refreshHome(), db.ladder().catch(() => []), db.players().catch(() => [])]);
+  const tickerOf = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
   const st = h.stage, a = h.account, wk = h.week;
   const top = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span>${avatarBtn(h.me)}</div>`;
 
@@ -194,13 +195,27 @@ export async function home(root) {
     const card = root.querySelector("[data-rankcard]");
     if (ranked.length < 2 || !me) { card.innerHTML = ""; return; }
     const above = ranked[i - 1], below = ranked[i + 1];
-    const text = i === 0
-      ? `<b>${isWeek ? "Winning the week." : "Leading the stage."}</b> ${money(me[key] - below[key])} ahead of ${esc(below.display_name)}.`
-      : `<b>${money(above[key] - me[key])} behind ${esc(above.display_name)}.</b> ${isWeek ? "Still time to catch up before Friday." : `Close the gap to move up to ${ordinal(i)}.`}`;
-    const lo = Math.min(...ranked.map((r) => Number(r[key])), 0), hi = Math.max(...ranked.map((r) => Number(r[key])), 0.01);
-    card.innerHTML = `<a class="panel rankcard" href="#/ladder" aria-label="Open the ladder">
-      <div class="medal ${medalClass(i + 1)}">${i === 0 ? `<span class="crown"></span>` : ""}<b>${i + 1}<sup>${suffix(i + 1)}</sup></b></div>
-      <div><p>${text}</p><div class="minirace">${ranked.slice(0, 5).map((r) => `<div>${face(r, "")}<i><em style="--c:${esc(r.color)};--w:${Math.max(6, ((r[key] - lo) / (hi - lo || 1)) * 100)}%"></em></i></div>`).join("")}</div></div></a>`;
+    const v = (r) => Number(r[key]);
+    const up = above ? v(above) - v(me) + 0.01 : null;      // what it takes to pass the player above
+    const down = below ? v(me) - v(below) : null;            // how far the player behind is
+    const vals = ranked.map(v), span = Math.max(20, Math.max(...vals) - Math.min(...vals));
+    const near = (gap) => Math.max(6, Math.min(100, (1 - gap / span) * 100));
+    const tk = (r) => `<span class="tk" style="--pc:${esc(r.color)}">${esc(tickerOf(r.player_id) || r.display_name)}</span>`;
+    const scopeWord = isWeek ? "this week" : "this stage";
+    const title = i === 0 ? "Defend the lead" : down != null && down < up ? "Watch your back" : "Within reach";
+    const close = down != null && down < Math.max(5, span * 0.15);
+    const lines = [];
+    if (i === 0) {
+      lines.push(`<div class="rr-row"><span class="rr-ic gold" aria-hidden="true"><span class="crown"></span></span><div class="rr-t">You hold <b>1st</b> ${scopeWord}. ${tk(below)} is <b>${money(down)}</b> behind you.
+        <div class="rr-meter"><i class="lead" style="width:${near(down)}%"></i></div>${close ? `<div class="rr-warn">Close call. One bad trade could cost you the lead.</div>` : ""}</div></div>`);
+    } else {
+      lines.push(`<div class="rr-row"><span class="rr-ic up" aria-hidden="true">▲</span><div class="rr-t">Gain <b>${money(up)}</b> to pass ${tk(above)} and take <b>${ordinal(i)}</b>
+        <div class="rr-meter"><i class="up" style="width:${near(up)}%"></i></div></div></div>`);
+      if (below) lines.push(`<div class="rr-row"><span class="rr-ic dn" aria-hidden="true">▼</span><div class="rr-t">${tk(below)} is <b>${money(down)}</b> behind you. Drop that much and you're ${ordinal(i + 2)}.
+        <div class="rr-meter"><i class="dn" style="width:${near(down)}%"></i></div></div></div>`);
+    }
+    card.innerHTML = `<a class="radar ${title === "Defend the lead" ? "lead" : ""} ${close ? "close" : ""}" href="#/ladder" aria-label="${title}. Open the ladder">
+      <div class="rr-hd"><b>${title}</b><span>${ordinal(i + 1)} of ${ranked.length}</span></div>${lines.join("")}</a>`;
   };
   const leftEl = root.querySelector("[data-left]");
   const tickLeft = () => { leftEl.textContent = `Closes in ${left(wk.ends_at)}`; };

@@ -200,12 +200,34 @@ function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
 }
 
 /* ── pieces ── */
-function spark(p, color) {
-  const pts = p.pts; if (pts.length < 2) return `<svg class="xspark" viewBox="0 0 60 24" aria-hidden="true"><line x1="0" x2="60" y1="12" y2="12" class="flatline"/></svg>`;
-  const xs = pts.map(([x]) => x), vs = pts.map(([, v]) => v);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1, v0 = Math.min(...vs), v1 = Math.max(...vs);
-  const d = pts.map(([x, v], i) => `${i ? "L" : "M"}${((x - x0) / (x1 - x0 || 1) * 58 + 1).toFixed(1)},${(22 - (v - v0) / ((v1 - v0) || 1) * 20).toFixed(1)}`).join("");
-  return `<svg class="xspark" viewBox="0 0 60 24" aria-hidden="true"><path d="${d}" stroke="${color}"/></svg>`;
+// Rank as a card tier: black (with hologram) for 1st, platinum for 2nd, gold for 3rd.
+const TIER = ["Black", "Platinum", "Gold"];
+function rankCard(rank, size = "") {
+  if (rank > 3 || rank < 1) return `<span class="rc plain ${size}">${rank || "–"}</span>`;
+  return `<span class="rc t${rank} ${size}" aria-label="${rank === 1 ? "1st" : rank === 2 ? "2nd" : "3rd"} place"><span class="rc-name">${TIER[rank - 1]}</span><i class="rc-chip"></i>${rank === 1 ? `<i class="rc-holo"></i>` : ""}<b>${rank}<small>${rank === 1 ? "st" : rank === 2 ? "nd" : "rd"}</small></b></span>`;
+}
+// Candles from a player's line: about 8 even slices of the time so far.
+function candleData(p) {
+  const pts = p.pts; if (pts.length < 2) return [];
+  const end = pts.at(-1)[0], w = Math.max(end / 8, 1 / 6), out = [];
+  let prev = 0, j = 0;
+  for (let x0 = 0; x0 < end - 1e-9; x0 += w) {
+    const x1 = Math.min(end, x0 + w), seg = [];
+    while (j < pts.length && pts[j][0] <= x1 + 1e-9) { if (pts[j][0] > x0) seg.push(pts[j][1]); j++; }
+    const o = prev, c = seg.length ? seg.at(-1) : prev;
+    out.push({ o, c, h: Math.max(o, c, ...seg), l: Math.min(o, c, ...seg) }); prev = c;
+  }
+  return out.slice(-8);
+}
+function candles(p, W = 66, H = 30) {
+  const k = candleData(p);
+  if (!k.length) return `<svg class="cdl" width="${W}" height="${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="flatline"/></svg>`;
+  const lo = Math.min(0, ...k.map((x) => x.l)), hi = Math.max(0, ...k.map((x) => x.h)), rng = hi - lo || 1;
+  const y = (v) => 2 + (1 - (v - lo) / rng) * (H - 4), bw = W / 8, off = (8 - k.length) * bw;
+  return `<svg class="cdl" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="cdl-zero"/>${k.map((x, i) => {
+    const up = x.c >= x.o, cx = off + i * bw + bw / 2;
+    return `<line x1="${cx}" x2="${cx}" y1="${y(x.h)}" y2="${y(x.l)}" class="${up ? "cu" : "cd"}"/><rect x="${(cx - bw * 0.32).toFixed(1)}" y="${Math.min(y(x.o), y(x.c)).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(2, Math.abs(y(x.o) - y(x.c))).toFixed(1)}" rx="1.2" class="${up ? "cu" : "cd"}"/>`;
+  }).join("")}</svg>`;
 }
 function countdown(el, ends, onTick) {
   const two = (n) => String(n).padStart(2, "0");
@@ -234,22 +256,21 @@ function headline(m) {
   return `${tick(a)} leads by <b>${money(a.now - b.now)}</b>`;
 }
 
-function board(m) {
+function board(m, open) {
   return m.ranked.map((p, i) => {
-    const ahead = m.ranked[i - 1], next = m.ranked[i + 1];
-    const gap = i === 0 ? (next ? `Leading by ${money(p.now - next.now)}` : "Out in front") : `${money(ahead.now - p.now)} behind ${esc(ahead.ticker)}`;
+    const ahead = m.ranked[i - 1], next = m.ranked[i + 1], lead = p.rank === 1 && m.ranked.length > 1;
     const move = p.move > 0 ? `<span class="xmove up">▲${p.move}</span>` : p.move < 0 ? `<span class="xmove down">▼${-p.move}</span>` : "";
-    const tags = [
-      p.streak >= 2 ? `<span class="xtag gold">${p.streak} days on top</span>` : "",
-      p.mover ? `<span class="xtag hot">Biggest mover</span>` : "",
-    ].join("");
-    return `<div class="xrow r${p.rank} ${p.me ? "me" : ""}" style="--pc:${esc(p.color)};--i:${i}">
-      <span class="xrank">${p.rank}</span>
-      <div class="xid"><div class="xline"><span class="xtick">${esc(p.ticker)}</span><span class="xname">${p.me ? "You" : esc(p.name)}</span>${move}</div>
-        <div class="xsub">${gap}</div>${tags ? `<div class="xtags">${tags}</div>` : ""}</div>
-      ${spark(p, p.color)}
-      <div class="xval"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>
-        ${p.today_pct != null ? `<span class="xday ${tone(p.today_pct)}">${pct(p.today_pct)} today</span>` : ""}</div>
+    const tags = [p.streak >= 2 ? `${p.streak} days on top` : "", p.mover ? "Biggest mover" : ""].filter(Boolean);
+    const day = !open ? `<span class="wl-day">Market closed</span>`
+      : p.today_pct != null ? `<span class="wl-badge ${p.today_pct >= 0 ? "up" : "down"}">${p.today_pct >= 0 ? "▲" : "▼"} ${Math.abs(p.today_pct).toFixed(2)}%</span>` : "";
+    return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" style="--pc:${esc(p.color)};--i:${i}">
+      ${lead ? `<span class="wl-ribbon">Leader</span>` : ""}
+      ${rankCard(p.rank)}
+      <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}</div>
+        <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b></div></div>
+      ${candles(p)}
+      <div class="wl-val"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>${day}</div>
+      ${tags.length ? `<div class="wl-tags">${tags.map((t) => `<span>${t}</span>`).join("")}</div>` : ""}
     </div>`;
   }).join("");
 }
@@ -317,11 +338,11 @@ export async function ladderScreen(root, params = {}) {
       <div class="race-wrap"><div class="race-read" aria-live="polite"></div><div class="race-chart"></div></div>
       <p class="exh-hint">Drag across the chart to replay ${view === "week" ? "the week" : "the stage"}</p>
     </section>
-    <section class="xboard">${board(m)}</section>
+    <section class="xboard wlist">${board(m, state.home?.clock?.is_open)}</section>
     ${invite(m.players.length)}`;
 
   drawRace(body.querySelector(".race-chart"), m, { winners });
-  body.querySelectorAll(".xval b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
+  body.querySelectorAll(".wl-val b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
   body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
   if (!finished) {
@@ -366,7 +387,7 @@ async function seasonView(body, stages, invite) {
     <section class="xboard index">
       <div class="ix-head"><span>Player</span><span class="ix-cols">${stages.map((s) => `<i>S${s.number}</i>`).join("")}</span><span>Points</span></div>
       ${table.map((r, i) => `<div class="xrow ix r${anyDone ? r.rank : 0} ${r.is_me ? "me" : ""}" style="--pc:${esc(r.color)};--i:${i}">
-        <span class="xrank">${anyDone ? r.rank : "–"}</span>
+        ${rankCard(anyDone ? Number(r.rank) : 0, "sm")}
         <div class="xid"><div class="xline"><span class="xtick">${esc(tk(r.player_id))}</span></div><div class="xsub">${r.is_me ? "You" : esc(r.display_name)}</div></div>
         <span class="ix-cols">${stages.map((s) => { const x = results.find((z) => z.stage_id === s.id && z.player_id === r.player_id); const v = x ? Number(x.points) : 0;
           return `<i title="Stage ${s.number}"><em style="height:${x ? Math.max(8, v / maxPts * 100) : 0}%"></em>${x ? `<small>${v}</small>` : ""}</i>`; }).join("")}</span>
