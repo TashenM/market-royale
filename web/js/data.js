@@ -49,6 +49,8 @@ export const db = CONFIG.demo ? demo : {
   signOut: () => sb.auth.signOut(),
 
   home: async () => must(await sb.rpc("my_home")),
+  race: async (stageId, week) => must(await sb.rpc("race", { p_stage: stageId ?? null, p_week: week ?? null })),
+  players: async () => must(await sb.from("players").select("id,display_name,color,ticker")),
   ladder: async (stageId) => must(await sb.rpc("stage_ladder", { p_stage: stageId ?? null })),
   seasonTable: async (seasonId) => must(await sb.rpc("season_table", { p_season: seasonId ?? null })),
   stages: async () => must(await sb.from("stages").select("*, seasons(*)").order("starts_on")),

@@ -3,6 +3,20 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.7.0 (12 December 2026)
+
+- **The Exchange.** The ladder is redesigned as a trading floor where the players are the stocks:
+  - a scrolling ticker tape of overtakes, today's moves, the lead and the close
+  - a race chart of everyone's earnings across the week or stage, drawn on trading time, with badges at each line's tip,
+    a crown on the leader, rings where the lead changed, and week winners marked on the stage chart
+  - drag across the chart to replay the race at any moment
+  - a trading board: rank, ticker, rank change since yesterday, gap to the player ahead, a mini chart,
+    earnings and today's move, plus "days on top" and "biggest mover" tags
+  - photo-finish mode in the last hour before the week closes
+- **Season index:** the season leader's seat, a 4-stage progress track and points per stage as mini bars.
+- **Player tickers.** Everyone has a 2 to 5 letter ticker, set from their name to start. Change it in your profile.
+- Players can now only edit their own name, colour and ticker.
+
 ## 0.6.0 (12 December 2026)
 
 - New trade screen: a near full-screen deck with the live price, a Buy/Sell switch that tints the whole deck,

@@ -15,14 +15,6 @@ const go = (h) => { location.hash = h; };
 
 export async function refreshHome() { state.home = await db.home(); return state.home; }
 
-/** A New York wall-clock time on a given date, as a real Date. */
-function nyTime(dateStr, h, m) {
-  const guess = new Date(`${dateStr}T12:00:00Z`);
-  const off = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" })
-    .formatToParts(guess).find((p) => p.type === "timeZoneName")?.value ?? "GMT-5";
-  const hrs = Number(off.replace("GMT", "") || -5);
-  return new Date(Date.UTC(guess.getUTCFullYear(), guess.getUTCMonth(), guess.getUTCDate(), h - hrs, m));
-}
 
 function liveBadge(clock) {
   if (!clock || clock.is_open == null) return `<span class="live"><i></i>Checking market</span>`;
@@ -227,139 +219,6 @@ export async function home(root) {
     try { await db.cancel(Number(b.dataset.cancel)); toast("Order cancelled"); home(root); }
     catch (e) { toast(e.message); b.disabled = false; }
   });
-}
-
-/* ───────────────────────── ladder ───────────────────────── */
-let countdownTimer;
-
-/** Podium plus race lanes for rows ranked by `key`. */
-function raceHTML(rows, key) {
-  const ranked = rows.filter((r) => r[key] != null).map((r) => ({ ...r, v: Number(r[key]) })).sort((a, b) => b.v - a.v)
-    .map((r, i) => ({ ...r, pos: i + 1 }));
-  const seat = (n) => {
-    const p = ranked[n - 1], h = { 1: 128, 2: 92, 3: 66 }[n];
-    if (!p) return `<div class="plinth p${n} open"><span class="face">?</span><div class="name">Open seat</div><div class="earn muted">–</div><div class="block" style="--h:${h}px">${n}</div></div>`;
-    return `<div class="plinth p${n} ${p.is_me ? "me" : ""}">${face(p)}<div class="name">${esc(p.display_name)}</div>
-      <div class="earn ${tone(p.v)}">${signed(p.v)}</div><div class="block" style="--h:${h}px">${n}</div></div>`;
-  };
-  const vals = ranked.map((r) => r.v);
-  const maxPos = Math.max(0, ...vals), maxNeg = Math.max(0, ...vals.map((v) => -v));
-  const span = maxPos + maxNeg || 1, zero = (maxNeg / span) * 100;
-  const prevOrder = key === "earnings" ? rows.filter((r) => r.earnings_prev != null).sort((a, b) => b.earnings_prev - a.earnings_prev).map((r) => r.player_id) : [];
-  const lanes = ranked.map((r, i) => {
-    const w = (Math.abs(r.v) / span) * 100;
-    const fill = r.v >= 0 ? `left:${zero}%;width:${w}%;--origin:left` : `left:${zero - w}%;width:${w}%;--origin:right`;
-    let move = "";
-    const was = prevOrder.indexOf(r.player_id);
-    if (was >= 0 && prevOrder.length === ranked.length && was !== i) move = was > i ? `<span class="move up">▲${was - i}</span>` : `<span class="move down">▼${i - was}</span>`;
-    const ahead = ranked[i - 1];
-    const sub = i === 0 ? (ranked[1] ? `Leading by ${money(r.v - ranked[1].v)}` : "Out in front") : `${money(ahead.v - r.v)} behind ${esc(ahead.display_name)}`;
-    return `<div class="lane p${r.pos} ${r.is_me ? "me" : ""}">
-      <span class="pos">${r.pos}</span>${face(r)}
-      <div><div class="meta"><b>${esc(r.display_name)}${r.is_me ? " (you)" : ""}</b><strong class="${tone(r.v)}">${signed(r.v)}</strong></div>
-        <div class="track" style="--zero:${zero}%"><span class="fill ${r.v >= 0 ? "up" : "down"}" style="${fill};animation-delay:${200 + i * 80}ms"></span></div>
-        <div class="sub">${move}${sub}</div></div></div>`;
-  }).join("");
-  return `<div class="podium">${seat(2)}${seat(1)}${seat(3)}</div>
-    <div class="race">${lanes || `<div class="empty" style="padding:14px 0"><b>No one on the ladder yet</b>Players appear once the race starts.</div>`}</div>`;
-}
-
-function startCountdown(el, ends) {
-  clearInterval(countdownTimer);
-  const two = (n) => String(n).padStart(2, "0");
-  const tickCd = () => {
-    if (!document.body.contains(el)) return clearInterval(countdownTimer);
-    let s = Math.max(0, Math.floor((ends - Date.now()) / 1000));
-    const d = Math.floor(s / 86400); s %= 86400; const hh = Math.floor(s / 3600); s %= 3600; const mm = Math.floor(s / 60); s %= 60;
-    el.innerHTML = `${d ? `${d}<small>d</small>` : ""}${two(hh)}<small>h</small>${two(mm)}<small>m</small>${two(s)}<small>s</small>`;
-  };
-  tickCd(); countdownTimer = setInterval(tickCd, 1000);
-}
-
-export async function ladderScreen(root, params) {
-  clearInterval(countdownTimer);
-  const stages = await db.stages();
-  const active = stages.find((s) => s.status === "active");
-  const view = params.view ?? (active ? "week" : "stage");
-  root.innerHTML = `<header class="bar"><h1>Ladder</h1></header>
-    <div class="seg" role="group" aria-label="Choose a race">
-      <button data-v="week" aria-pressed="${view === "week"}" ${active ? "" : "disabled"}>This week</button>
-      <button data-v="stage" aria-pressed="${view === "stage"}">Stage</button>
-      <button data-v="season" aria-pressed="${view === "season"}">Season</button>
-    </div><div class="ladder-body"><div class="panel skeleton" style="height:300px"></div></div>`;
-  root.querySelectorAll(".seg button").forEach((b) => b.onclick = () => ladderScreen(root, { view: b.dataset.v }));
-  const body = root.querySelector(".ladder-body");
-  const isHost = state.home?.me?.is_admin;
-  const invite = (rows) => isHost && rows.length < 8 ? `<div class="invite-cta"><button class="btn alt block" data-invite>Invite a player</button></div>` : "";
-  const bindInvite = () => body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
-
-  if (view === "season") return seasonView(body, stages);
-
-  if (view === "week") {
-    const rows = await db.ladder(active.id);
-    const h = state.home ?? await refreshHome();
-    const wk = h.week;
-    body.innerHTML = `
-      <div class="countdown"><span>Week ${wk.n} closes in</span><b data-cd></b></div>
-      ${raceHTML(rows, "week_earnings")}
-      ${invite(rows)}`;
-    startCountdown(body.querySelector("[data-cd]"), new Date(wk.ends_at));
-    return bindInvite();
-  }
-
-  // stage view: pick a running or finished stage
-  const played = stages.filter((s) => s.status !== "upcoming");
-  const stage = played.find((s) => String(s.id) === params.stage) ?? active ?? played.at(-1) ?? stages[0];
-  const [rows, weeks] = await Promise.all([db.ladder(stage.id), db.weekResults(stage.id).catch(() => [])]);
-  const todayNY = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const timeline = [1, 2, 3].map((w) => {
-    const s = new Date(stage.starts_on + "T12:00:00Z"); s.setUTCDate(s.getUTCDate() + (w - 1) * 7);
-    const e = new Date(s); e.setUTCDate(e.getUTCDate() + 4);
-    const si = s.toISOString().slice(0, 10), ei = e.toISOString().slice(0, 10);
-    const now = stage.status === "active" && todayNY >= si && todayNY <= new Date(e.getTime() + 2 * 864e5).toISOString().slice(0, 10);
-    const winner = weeks.find((r) => r.week === w && r.rank === 1);
-    return `<div class="wk ${now ? "now" : ""}"><b>Week ${w}</b>${s.getUTCDate()} to ${dateShort(ei)}
-      <span class="wk-foot">${winner ? `<span class="who"><i style="background:${esc(winner.players?.color)}">${esc(initials(winner.players?.display_name))}</i>Won</span>`
-        : `<span class="up" style="font-weight:700">${w === 1 ? money(stage.starting_cash).replace(".00", "") : "+" + money(stage.weekly_topup).replace(".00", "")}</span>`}</span></div>`;
-  }).join("");
-
-  body.innerHTML = `
-    ${played.length > 1 ? `<div class="seg" style="margin-top:12px">${played.map((s) => `<button data-st="${s.id}" aria-pressed="${s.id === stage.id}">Stage ${s.number}</button>`).join("")}</div>` : ""}
-    <div class="countdown"><span>${stage.status === "finished" ? `Stage ${stage.number} result` : `Stage ${stage.number} ends in`}</span><b data-cd>${stage.status === "finished" ? "Final" : ""}</b></div>
-    <section class="panel"><div class="weeks">${timeline}</div></section>
-    ${raceHTML(rows, "earnings")}
-    ${invite(rows)}`;
-  body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
-  if (stage.status !== "finished") startCountdown(body.querySelector("[data-cd]"), nyTime(stage.ends_on, 16, 0));
-  bindInvite();
-}
-
-async function seasonView(body, stages) {
-  const [table, results] = await Promise.all([db.seasonTable(), db.stageResults().catch(() => [])]);
-  const season = stages[0]?.seasons;
-  const sIds = stages.map((s) => s.id);
-  const todayNY = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const track = stages.map((s) => {
-    if (s.status === "finished") return `<div class="done"></div>`;
-    if (s.status === "active") {
-      const p = Math.min(100, Math.max(4, ((new Date(todayNY) - new Date(s.starts_on)) / (new Date(s.ends_on) - new Date(s.starts_on))) * 100));
-      return `<div class="now" style="--p:${p}%"></div>`;
-    }
-    return `<div></div>`;
-  }).join("");
-  const anyDone = results.length > 0;
-  body.innerHTML = `
-    <div class="countdown"><span>${esc(season?.name ?? "Season")}</span><b style="font-size:18px">${season ? `${dateShort(season.starts_on)} to ${dateShort(season.ends_on)}` : ""}</b></div>
-    <section class="panel">
-      <div class="season-track">${track}</div>
-      <table class="table">
-        <thead><tr><th>Player</th>${stages.map((s) => `<th>S${s.number}</th>`).join("")}<th>Points</th></tr></thead>
-        <tbody>${table.map((r) => `<tr class="${r.is_me ? "me" : ""}">
-          <td><span class="who"><i style="background:${esc(r.color)}">${esc(initials(r.display_name))}</i>${anyDone ? ordinal(r.rank) + " " : ""}${esc(r.display_name)}</span></td>
-          ${sIds.map((id) => { const x = results.find((z) => z.stage_id === id && z.player_id === r.player_id); return `<td class="muted">${x ? Number(x.points) : "–"}</td>`; }).join("")}
-          <td><b>${Number(r.points)}</b></td></tr>`).join("")}</tbody>
-      </table>
-    </section>`;
 }
 
 /* ───────────────────────── trade (search) ───────────────────────── */
@@ -912,6 +771,10 @@ function profileSheet(me) {
     el.innerHTML = `<div class="grab"></div>
       <div class="order-head">${avatar({ ...me, color })}<div><h2>${esc(me.display_name)}</h2><p class="sub">${me.is_admin ? "Host" : "Player"}</p></div></div>
       <label class="field"><span>Name on the ladder</span><input name="n" maxlength="20" value="${esc(me.display_name)}"></label>
+      <label class="field"><span>Your ticker</span>
+        <div class="tickfield"><input name="t" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(me.ticker ?? "")}" aria-describedby="tkhelp">
+          <b class="tk big" style="--pc:${esc(color)}">${esc(me.ticker ?? "")}</b></div>
+        <small id="tkhelp" class="help">2 to 5 letters. It's how you show up on the ladder.</small></label>
       <div class="field"><span>Colour</span><div class="swatches">${SWATCHES.map((c) => `<button style="background:${c}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${c === color}"></button>`).join("")}</div></div>
       <div class="field"><span>Appearance</span><div class="toggle" style="margin:0" role="group">
         ${["system", "light", "dark"].map((k) => `<button data-t="${k}" aria-pressed="${t === k}">${k === "system" ? "Match phone" : k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div></div>
@@ -924,16 +787,30 @@ function profileSheet(me) {
       color = b.dataset.c;
       el.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", x === b));
       el.querySelector(".order-head .avatar").style.background = color;
+      el.querySelector(".tickfield .tk").style.setProperty("--pc", color);
     });
+    const tIn = el.querySelector('input[name="t"]');
+    tIn.oninput = () => {
+      tIn.value = tIn.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+      el.querySelector(".tickfield .tk").textContent = tIn.value || "?";
+      el.querySelector(".help").classList.remove("err");
+      el.querySelector(".help").textContent = "2 to 5 letters. It's how you show up on the ladder.";
+    };
     el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => {
       theme(b.dataset.t);
       el.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", x === b));
     });
     el.querySelector(".save").onclick = async () => {
-      const name = el.querySelector("input").value.trim();
+      const name = el.querySelector('input[name="n"]').value.trim();
+      const ticker = tIn.value;
+      const help = el.querySelector(".help");
       if (!name) return toast("Enter a name");
-      try { await db.saveProfile(me.id, { display_name: name, color }); Object.assign(me, { display_name: name, color }); toast("Profile saved"); close(); window.dispatchEvent(new HashChangeEvent("hashchange")); }
-      catch (e) { toast(e.message); }
+      if (!/^[A-Z]{2,5}$/.test(ticker)) { help.textContent = "Use 2 to 5 letters, A to Z."; help.classList.add("err"); return tIn.focus(); }
+      try { await db.saveProfile(me.id, { display_name: name, color, ticker }); Object.assign(me, { display_name: name, color, ticker }); toast("Profile saved"); close(); window.dispatchEvent(new HashChangeEvent("hashchange")); }
+      catch (e) {
+        if (/ticker|duplicate|unique/i.test(e.message)) { help.textContent = `${ticker} is taken. Try another.`; help.classList.add("err"); return; }
+        toast(e.message);
+      }
     };
     el.querySelector(".out").onclick = async () => { await db.signOut(); location.hash = "#/"; location.reload(); };
     el.querySelector(".pw").onclick = () => { close(); setTimeout(passwordSheet, 320); };
@@ -960,7 +837,7 @@ function passwordSheet() {
   });
 }
 
-function inviteSheet() {
+export function inviteSheet() {
   sheet(async (el, close) => {
     el.innerHTML = `<div class="grab"></div><h2>Invite a player</h2>
       <p class="sub">Each code works once and expires in 14 days.</p>

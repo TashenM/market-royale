@@ -1,11 +1,33 @@
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
-const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true };
+const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH" };
 const players = [
   me,
-  { id: "p2", display_name: "Keegan", color: "#d6531f" },
-  { id: "p3", display_name: "Aisha", color: "#0d8f7a" },
-  { id: "p4", display_name: "Liam", color: "#8a3fd1" },
+  { id: "p2", display_name: "Keegan", color: "#ff8a3d", ticker: "KEEG" },
+  { id: "p3", display_name: "Aisha", color: "#20c997", ticker: "AISH" },
+  { id: "p4", display_name: "Liam", color: "#d14dd6", ticker: "LIAM" },
 ];
+
+// Race lines for the ladder preview: week 2 (14 to 18 Dec), seen from Thursday 2:30 pm New York.
+const RACE_CUT = Date.UTC(2026, 11, 17, 19, 30);
+function raceSeries(week) {
+  const days = week ? [14, 15, 16, 17, 18] : [7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25];
+  const shape = { me: [0.9, 1.3, 0.2], p2: [-0.6, 2.6, 0.3], p3: [0.5, 0.4, 0.15], p4: [-0.2, -0.9, 0.6] };
+  return players.map((p, k) => {
+    const [a, b, noise] = shape[p.id];
+    let seed = 7 + k * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) - 0.5;
+    const out = []; let v = week ? 0 : 0;
+    days.forEach((d, di) => {
+      for (let m = 15; m <= 390; m += week ? 15 : 60) {
+        const t = Date.UTC(2026, 11, d, 14, 30 + m);
+        if (t > RACE_CUT) break;
+        const prog = (di + m / 390) / days.length;
+        v += (a + b * prog * 2) * (week ? 0.55 : 0.5) + rnd() * noise * 8;
+        out.push([new Date(t).toISOString(), +v.toFixed(2)]);
+      }
+    });
+    return { id: p.id, name: p.display_name, color: p.color, ticker: p.ticker, me: p.id === "me", series: out, now: out.at(-1)?.[1] ?? 0 };
+  });
+}
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
 const NAMES = {
@@ -91,6 +113,20 @@ export const demo = {
       account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
       positions, queued, curve,
     };
+  },
+  async players() { return players; },
+  async race(stageId, week) {
+    await wait(200);
+    const ps = raceSeries(week);
+    const today = Date.UTC(2026, 11, 17, 5);
+    ps.forEach((p) => {
+      const before = p.series.filter(([t]) => new Date(t).getTime() < today).at(-1);
+      p.prev = before ? before[1] : 0;
+      p.today_pct = +(((p.now - p.prev) / 1100) * 100).toFixed(2);
+    });
+    return { now: new Date(RACE_CUT).toISOString(), stage: { id: 1, number: 1, status: "active" }, week,
+      starts_at: week ? "2026-12-14T14:30:00Z" : "2026-12-07T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-25T21:00:00Z",
+      players: ps.sort((a, b) => b.now - a.now) };
   },
   async ladder(stageId) { await wait(); return stageId && stageId !== 1 ? [] : ladderRows(); },
   async seasonTable() {

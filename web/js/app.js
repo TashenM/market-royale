@@ -2,7 +2,8 @@
 import { db } from "./data.js";
 import { CONFIG } from "./config.js";
 import { icon, theme, startLogos } from "./ui.js";
-import { state, signIn, home, ladderScreen, trade, stock, activity } from "./views.js";
+import { state, signIn, home, trade, stock, activity } from "./views.js";
+import { ladderScreen } from "./exchange.js";
 
 const root = document.getElementById("app");
 const routes = [

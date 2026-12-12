@@ -1,0 +1,377 @@
+// The Exchange: the ladder, designed like a trading floor where the players are the stocks.
+//   week / stage: ticker tape, a race chart of everyone's earnings, and a trading board
+//   season:       the season index, points per stage
+import { db } from "./data.js";
+import { esc, money, signed, pct, tone, dateShort } from "./fmt.js";
+import { countUp } from "./ui.js";
+import { state, refreshHome, inviteSheet } from "./views.js";
+
+let timers = [];
+const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SVGNS = "http://www.w3.org/2000/svg";
+
+/* ── time: charts run on trading time, so nights and weekends don't stretch the lines ── */
+const nyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+function ny(ts) {
+  const p = Object.fromEntries(nyFmt.formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: (Number(p.hour) % 24) * 60 + Number(p.minute) };
+}
+function bizDays(fromDate, toDate) { // weekdays from fromDate up to (not including) toDate
+  let n = 0; const d = new Date(fromDate + "T12:00:00Z"), end = new Date(toDate + "T12:00:00Z");
+  const sign = d <= end ? 1 : -1;
+  while (sign > 0 ? d < end : d > end) { const w = d.getUTCDay(); if (w && w < 6) n += sign; d.setUTCDate(d.getUTCDate() + sign); }
+  return n;
+}
+/** x in trading days since the window opened: 0 = first open, 1 = first close, ... */
+function tx(ts, startDate) {
+  const p = ny(ts);
+  return bizDays(startDate, p.date) + Math.max(0, Math.min(1, (p.min - 570) / 390));
+}
+const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+/* ── the model: lines, ranks, overtakes, streaks ── */
+function model(race) {
+  const NOW = race.now ? new Date(race.now).getTime() : Date.now();
+  const start = ny(race.starts_at).date;
+  const days = Math.round(bizDays(start, ny(race.ends_at).date)) + 1;
+  const live = race.stage.status === "active" && NOW < new Date(race.ends_at).getTime();
+  const nowX = live ? Math.min(days, Math.max(0, tx(NOW, start))) : days;
+  const players = race.players.map((p) => {
+    const pts = [[0, 0], ...p.series.map(([t, v]) => [tx(t, start), Number(v)])].filter(([x]) => x <= days);
+    if (live && nowX > (pts.at(-1)?.[0] ?? 0)) pts.push([nowX, Number(p.now)]);
+    else if (pts.length) pts[pts.length - 1][1] = Number(p.now);  // the last point is always the live figure
+    return { ...p, now: Number(p.now), prev: p.prev == null ? null : Number(p.prev), pts };
+  });
+  // rank now and before today
+  const byNow = [...players].sort((a, b) => b.now - a.now);
+  byNow.forEach((p, i) => (p.rank = i + 1));
+  const withPrev = players.filter((p) => p.prev != null);
+  if (withPrev.length === players.length && players.length > 1) {
+    [...players].sort((a, b) => b.prev - a.prev).forEach((p, i) => (p.move = (i + 1) - p.rank));
+  }
+  // walk the merged timeline: overtakes and who led at each close
+  const xs = [...new Set(players.flatMap((p) => p.pts.map(([x]) => x)))].sort((a, b) => a - b);
+  const at = (p, x) => { let v = 0; for (const [px, pv] of p.pts) { if (px > x) break; v = pv; } return v; };
+  const overtakes = [], dayLeaders = [];
+  let prevOrder = null;
+  for (const x of xs) {
+    const order = [...players].sort((a, b) => at(b, x) - at(a, x)).map((p) => p.id);
+    if (prevOrder && x > 0) {
+      for (let i = 0; i < order.length; i++) {
+        const was = prevOrder.indexOf(order[i]);
+        if (was > i) {
+          const passed = prevOrder[i] === order[i] ? null : players.find((p) => p.id === prevOrder[i]);
+          const who = players.find((p) => p.id === order[i]);
+          if (passed && passed.id !== who.id) overtakes.push({ x, who, passed, lead: i === 0, v: at(who, x) });
+        }
+      }
+    }
+    prevOrder = order;
+    const d = Math.floor(x - 1e-9);
+    if (x > 0) dayLeaders[d] = order[0];
+  }
+  // days on top: closes in a row the current leader has been first
+  const leader = byNow[0];
+  let streak = 0;
+  for (let d = dayLeaders.length - 1; d >= 0; d--) { if (dayLeaders[d] === leader?.id) streak++; else break; }
+  if (leader) leader.streak = streak;
+  const mover = [...players].filter((p) => p.today_pct != null).sort((a, b) => Math.abs(b.today_pct) - Math.abs(a.today_pct))[0];
+  if (mover && Math.abs(mover.today_pct) >= 0.5 && players.length > 1) mover.mover = true;
+  return { start, days, live, nowX, players, ranked: byNow, overtakes, dayLeaders };
+}
+
+/* ── the race chart ── */
+function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
+  const W = Math.max(300, host.clientWidth), H = 218, L = 10, R = 46, T = 30, B = 24;
+  const vals = m.players.flatMap((p) => p.pts.map(([, v]) => v));
+  let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  if (hi - lo < 20) { hi += 10; lo -= 10; }
+  const pad = (hi - lo) * 0.14; lo -= pad; hi += pad;
+  const X = (x) => L + (x / m.days) * (W - L - R), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("class", "race-svg");
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Race chart of everyone's earnings");
+  const el = (tag, attrs, parent = svg) => { const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.append(n); return n; };
+
+  const defs = el("defs", {});
+  const glow = el("filter", { id: "rglow", x: "-20%", y: "-50%", width: "140%", height: "200%" }, defs);
+  el("feGaussianBlur", { stdDeviation: "3.2" }, glow);
+  const hatch = el("pattern", { id: "rhatch", width: "6", height: "6", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+  el("line", { x1: 0, y1: 0, x2: 0, y2: 6, class: "r-hatch" }, hatch);
+
+  // day and week grid
+  for (let d = 0; d <= m.days; d++) {
+    const major = m.days > 5 ? d % 5 === 0 : true;
+    el("line", { x1: X(d), x2: X(d), y1: T - 6, y2: H - B, class: major ? "r-grid major" : "r-grid" });
+  }
+  if (m.days <= 5) {
+    for (let d = 0; d < m.days; d++) el("text", { x: X(d + 0.5), y: H - 7, class: "r-axis", "text-anchor": "middle" }).textContent = DAY[d] ?? "";
+  } else {
+    for (let w = 0; w < m.days / 5; w++) {
+      el("text", { x: X(w * 5 + 2.5), y: H - 7, class: "r-axis", "text-anchor": "middle" }).textContent = `Week ${w + 1}`;
+    }
+  }
+  // the future: hatched until the close
+  if (m.live && m.nowX < m.days) {
+    el("rect", { x: X(m.nowX), y: T - 6, width: X(m.days) - X(m.nowX), height: H - B - T + 6, fill: "url(#rhatch)", class: "r-future" });
+  }
+  // zero line
+  el("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), class: "r-zero" });
+  el("text", { x: W - R + 6, y: Y(0) + 4, class: "r-axis" }).textContent = "$0";
+
+  // week winners on the stage chart
+  winners.forEach((w) => {
+    const x = X(w.week * 5);
+    const g = el("g", { class: "r-win" });
+    el("line", { x1: x, x2: x, y1: T - 6, y2: H - B, class: "r-win-line" }, g);
+    el("circle", { cx: x, cy: T - 14, r: 9, fill: w.color }, g);
+    el("text", { x, y: T - 10.5, class: "r-win-t", "text-anchor": "middle" }, g).textContent = (w.ticker || "?")[0];
+  });
+
+  // lines: everyone else first, then the leader, then you on top
+  const order = [...m.players].sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0) || b.rank - a.rank);
+  const paths = [];
+  for (const p of order) {
+    const d = p.pts.map(([x, v], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    if (p.pts.length < 2) continue;
+    el("path", { d, class: "r-glow", stroke: p.color, filter: "url(#rglow)" });
+    const line = el("path", { d, class: `r-line ${p.me ? "me" : ""} ${p.rank === 1 ? "lead" : ""}`, stroke: p.color });
+    paths.push(line);
+  }
+  // lead changes
+  m.overtakes.filter((o) => o.lead).slice(-4).forEach((o) => {
+    el("circle", { cx: X(o.x), cy: Y(o.v), r: 6, class: "r-ot", stroke: o.who.color });
+  });
+  // now marker
+  if (m.live) {
+    el("line", { x1: X(m.nowX), x2: X(m.nowX), y1: T - 6, y2: H - B, class: "r-now" });
+    el("circle", { cx: X(m.nowX), cy: H - B, r: 3.5, class: "r-now-dot" });
+  }
+  // badges at the line tips, nudged apart so they never overlap
+  const tips = m.players.map((p) => ({ p, x: X(p.pts.at(-1)?.[0] ?? 0), y: Y(p.now) })).sort((a, b) => a.y - b.y);
+  for (let k = 0; k < 6; k++) for (let i = 1; i < tips.length; i++) {
+    const gap = tips[i].y - tips[i - 1].y;
+    if (gap < 24) { const push = (24 - gap) / 2; tips[i - 1].y -= push; tips[i].y += push; }
+  }
+  const badges = el("g", { class: "r-badges" });
+  tips.forEach(({ p, x, y }, i) => {
+    const g = el("g", { class: `r-badge ${p.me ? "me" : ""}`, style: `--d:${900 + i * 70}ms` }, badges);
+    el("circle", { cx: x, cy: y, r: 12, fill: p.color }, g);
+    el("text", { x, y: y + 4, "text-anchor": "middle", class: "r-badge-t" }, g).textContent = (p.ticker || "?")[0];
+    if (p.rank === 1 && m.players.length > 1) el("path", { d: `M${x - 7},${y - 15} l2,-7 l3,4 l2,-6 l2,6 l3,-4 l2,7 z`, class: "r-crown" }, g);
+  });
+
+  host.innerHTML = ""; host.append(svg);
+  if (!reduceMotion()) {
+    paths.forEach((pth, i) => {
+      const len = pth.getTotalLength();
+      pth.style.strokeDasharray = `${len}`; pth.style.strokeDashoffset = `${len}`;
+      pth.getBoundingClientRect();
+      pth.style.transition = `stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1) ${i * 90}ms`;
+      pth.style.strokeDashoffset = "0";
+    });
+    svg.classList.add("drawing");
+  }
+
+  // scrub: drag across to replay the race
+  const scrub = el("g", { class: "r-scrub hide" });
+  const sl = el("line", { y1: T - 6, y2: H - B, class: "r-scrub-line" }, scrub);
+  const dots = m.players.map((p) => el("circle", { r: 4, fill: p.color, class: "r-scrub-dot" }, scrub));
+  const readout = host.parentElement.querySelector(".race-read");
+  const at = (p, x) => { let v = 0; for (const [px, pv] of p.pts) { if (px > x) break; v = pv; } return v; };
+  const show = (clientX) => {
+    const r = svg.getBoundingClientRect();
+    const x = Math.max(0, Math.min(m.live ? m.nowX : m.days, ((clientX - r.left) / r.width * W - L) / (W - L - R) * m.days));
+    scrub.classList.remove("hide");
+    sl.setAttribute("x1", X(x)); sl.setAttribute("x2", X(x));
+    m.players.forEach((p, i) => { dots[i].setAttribute("cx", X(x)); dots[i].setAttribute("cy", Y(at(p, x))); });
+    const d = Math.min(m.days - 1, Math.floor(x)), mins = 570 + Math.round((x - d) * 390);
+    const when = m.days <= 5 ? `${DAY[d]} ${((Math.floor(mins / 60) + 11) % 12) + 1}:${String(mins % 60).padStart(2, "0")}${mins >= 720 ? "pm" : "am"} NY`
+                             : `Week ${Math.floor(d / 5) + 1}, ${DAY[d % 5]}`;
+    const rows = [...m.players].map((p) => ({ p, v: at(p, x) })).sort((a, b) => b.v - a.v);
+    readout.innerHTML = `<span class="rr-when">${when}</span>${rows.map(({ p, v }) => `<span class="rr" style="--pc:${esc(p.color)}"><i></i>${esc(p.ticker)} <b class="${tone(v)}">${signed(v)}</b></span>`).join("")}`;
+    readout.classList.add("on");
+  };
+  const hide = () => { scrub.classList.add("hide"); readout.classList.remove("on"); };
+  svg.addEventListener("pointerdown", (e) => { show(e.clientX); svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "mouse") show(e.clientX); });
+  svg.addEventListener("pointerup", hide); svg.addEventListener("pointercancel", hide); svg.addEventListener("pointerleave", hide);
+}
+
+/* ── pieces ── */
+function spark(p, color) {
+  const pts = p.pts; if (pts.length < 2) return `<svg class="xspark" viewBox="0 0 60 24" aria-hidden="true"><line x1="0" x2="60" y1="12" y2="12" class="flatline"/></svg>`;
+  const xs = pts.map(([x]) => x), vs = pts.map(([, v]) => v);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1, v0 = Math.min(...vs), v1 = Math.max(...vs);
+  const d = pts.map(([x, v], i) => `${i ? "L" : "M"}${((x - x0) / (x1 - x0 || 1) * 58 + 1).toFixed(1)},${(22 - (v - v0) / ((v1 - v0) || 1) * 20).toFixed(1)}`).join("");
+  return `<svg class="xspark" viewBox="0 0 60 24" aria-hidden="true"><path d="${d}" stroke="${color}"/></svg>`;
+}
+function countdown(el, ends, onTick) {
+  const two = (n) => String(n).padStart(2, "0");
+  const f = () => {
+    if (!document.body.contains(el)) return clearTimers();
+    let s = Math.max(0, Math.floor((ends - Date.now()) / 1000));
+    onTick?.(s);
+    const d = Math.floor(s / 86400); s %= 86400; const hh = Math.floor(s / 3600); s %= 3600; const mm = Math.floor(s / 60); s %= 60;
+    el.innerHTML = `${d ? `${d}<small>d</small>` : ""}${two(hh)}<small>h</small>${two(mm)}<small>m</small>${two(s)}<small>s</small>`;
+  };
+  f(); timers.push(setInterval(f, 1000));
+}
+function tape(items) {
+  if (!items.length) return "";
+  const one = items.map((t) => `<span class="tp">${t}</span>`).join("");
+  return `<div class="tape" aria-label="Latest moves"><div class="tape-run" style="--dur:${Math.max(18, items.length * 6)}s">${one}${one}</div></div>`;
+}
+const tick = (p) => `<b class="tk" style="--pc:${esc(p.color)}">${esc(p.ticker)}</b>`;
+
+function headline(m) {
+  const [a, b] = m.ranked, me = m.players.find((p) => p.me);
+  if (!a) return "";
+  if (m.players.length === 1) return `${tick(a)} is out alone. Invite someone to race.`;
+  if (me && me.rank === 1) return `You lead by <b>${money(a.now - b.now)}</b>`;
+  if (me) { const ahead = m.ranked[me.rank - 2]; return `You're ${me.rank === 2 ? "2nd" : me.rank === 3 ? "3rd" : me.rank + "th"}, <b>${money(ahead.now - me.now)}</b> behind ${tick(ahead)}`; }
+  return `${tick(a)} leads by <b>${money(a.now - b.now)}</b>`;
+}
+
+function board(m) {
+  return m.ranked.map((p, i) => {
+    const ahead = m.ranked[i - 1], next = m.ranked[i + 1];
+    const gap = i === 0 ? (next ? `Leading by ${money(p.now - next.now)}` : "Out in front") : `${money(ahead.now - p.now)} behind ${esc(ahead.ticker)}`;
+    const move = p.move > 0 ? `<span class="xmove up">▲${p.move}</span>` : p.move < 0 ? `<span class="xmove down">▼${-p.move}</span>` : "";
+    const tags = [
+      p.streak >= 2 ? `<span class="xtag gold">${p.streak} days on top</span>` : "",
+      p.mover ? `<span class="xtag hot">Biggest mover</span>` : "",
+    ].join("");
+    return `<div class="xrow r${p.rank} ${p.me ? "me" : ""}" style="--pc:${esc(p.color)};--i:${i}">
+      <span class="xrank">${p.rank}</span>
+      <div class="xid"><div class="xline"><span class="xtick">${esc(p.ticker)}</span><span class="xname">${p.me ? "You" : esc(p.name)}</span>${move}</div>
+        <div class="xsub">${gap}</div>${tags ? `<div class="xtags">${tags}</div>` : ""}</div>
+      ${spark(p, p.color)}
+      <div class="xval"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>
+        ${p.today_pct != null ? `<span class="xday ${tone(p.today_pct)}">${pct(p.today_pct)} today</span>` : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+function tapeItems(m, closesLabel) {
+  const items = [];
+  m.overtakes.slice(-5).reverse().forEach((o) => items.push(`${tick(o.who)} passed ${tick(o.passed)}${o.lead ? " for the lead" : ""}`));
+  [...m.players].filter((p) => p.today_pct != null).sort((a, b) => Math.abs(b.today_pct) - Math.abs(a.today_pct))
+    .forEach((p) => items.push(`${tick(p)} <span class="${tone(p.today_pct)}">${p.today_pct >= 0 ? "▲" : "▼"} ${pct(Math.abs(p.today_pct)).replace("+", "")}</span> today`));
+  if (m.ranked.length > 1) items.push(`${tick(m.ranked[0])} leads by ${money(m.ranked[0].now - m.ranked[1].now)}`);
+  if (closesLabel) items.push(closesLabel);
+  return items;
+}
+
+/* ── screens ── */
+export async function ladderScreen(root, params = {}) {
+  clearTimers();
+  const stages = await db.stages();
+  const active = stages.find((s) => s.status === "active");
+  const view = params.view ?? (active ? "week" : "stage");
+  root.innerHTML = `<header class="bar"><h1>Ladder</h1></header>
+    <div class="seg" role="group" aria-label="Choose a race">
+      <button data-v="week" aria-pressed="${view === "week"}" ${active ? "" : "disabled"}>This week</button>
+      <button data-v="stage" aria-pressed="${view === "stage"}">Stage</button>
+      <button data-v="season" aria-pressed="${view === "season"}">Season</button>
+    </div><div class="ex-body"><div class="exhero skeleton" style="height:360px"></div></div>`;
+  root.querySelectorAll(".seg button").forEach((b) => b.onclick = () => ladderScreen(root, { view: b.dataset.v }));
+  const body = root.querySelector(".ex-body");
+  const isHost = state.home?.me?.is_admin;
+  const invite = (n) => isHost && n < 8 ? `<div class="invite-cta"><button class="btn alt block" data-invite>Invite a player</button></div>` : "";
+
+  if (view === "season") return seasonView(body, stages, invite);
+
+  let stage = active, week = null;
+  if (view === "week") {
+    const h = state.home ?? await refreshHome();
+    week = h?.week?.n ?? 1;
+  } else {
+    const played = stages.filter((s) => s.status !== "upcoming");
+    stage = played.find((s) => String(s.id) === params.stage) ?? active ?? played.at(-1) ?? stages[0];
+  }
+  const [race, weeks] = await Promise.all([db.race(stage.id, week), view === "stage" ? db.weekResults(stage.id).catch(() => []) : []]);
+  if (!race) { body.innerHTML = `<div class="panel"><div class="empty"><b>No race yet</b>The ladder starts with the first stage.</div></div>`; return; }
+  const m = model(race);
+  const finished = race.stage.status === "finished" || !m.live;
+  const ends = new Date(race.ends_at);
+  const title = view === "week" ? `Week ${week}` : `Stage ${stage.number}`;
+  const span = `${dateShort(race.starts_at.slice(0, 10))} to ${dateShort(ny(race.ends_at).date)}`;
+  const closesLabel = finished ? null : `${title} closes ${ends.toLocaleDateString([], { weekday: "long" })} at ${ends.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  const winners = weeks.filter((w) => w.rank === 1).map((w) => {
+    const p = m.players.find((x) => x.id === w.player_id);
+    return { week: w.week, color: p?.color ?? w.players?.color, ticker: p?.ticker ?? w.players?.display_name };
+  });
+  const played = stages.filter((s) => s.status !== "upcoming");
+
+  body.innerHTML = `
+    ${view === "stage" && played.length > 1 ? `<div class="seg sub">${played.map((s) => `<button data-st="${s.id}" aria-pressed="${s.id === stage.id}">Stage ${s.number}</button>`).join("")}</div>` : ""}
+    ${tape(tapeItems(m, closesLabel))}
+    <section class="exhero">
+      <div class="exh-top">
+        <div><h2>${title}</h2><span>${span}</span></div>
+        <div class="exh-cd"><span>${finished ? "Final" : "Closes in"}</span><b data-cd>${finished ? "Closed" : ""}</b></div>
+      </div>
+      <p class="exh-line">${finished && m.ranked[0] ? `${tick(m.ranked[0])} won ${view === "week" ? "the week" : "the stage"} with <b>${signed(m.ranked[0].now)}</b>` : headline(m)}</p>
+      <div class="race-wrap"><div class="race-read" aria-live="polite"></div><div class="race-chart"></div></div>
+      <p class="exh-hint">Drag across the chart to replay ${view === "week" ? "the week" : "the stage"}</p>
+    </section>
+    <section class="xboard">${board(m)}</section>
+    ${invite(m.players.length)}`;
+
+  drawRace(body.querySelector(".race-chart"), m, { winners });
+  body.querySelectorAll(".xval b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
+  body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
+  body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
+  if (!finished) {
+    const hero = body.querySelector(".exhero");
+    countdown(body.querySelector("[data-cd]"), ends.getTime(), (s) => hero.classList.toggle("photo", view === "week" && s > 0 && s <= 3600));
+  }
+  // redraw on rotation or resize
+  let rw = body.querySelector(".race-chart").clientWidth;
+  const ro = new ResizeObserver(() => { const c = body.querySelector(".race-chart"); if (!c) return ro.disconnect(); if (Math.abs(c.clientWidth - rw) > 8) { rw = c.clientWidth; drawRace(c, m, { winners }); } });
+  ro.observe(body.querySelector(".race-chart"));
+}
+
+async function seasonView(body, stages, invite) {
+  const [table, results, roster] = await Promise.all([db.seasonTable(), db.stageResults().catch(() => []), db.players().catch(() => [])]);
+  const season = stages[0]?.seasons;
+  const tk = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
+  const todayNY = ny(Date.now()).date;
+  const anyDone = results.length > 0;
+  const maxPts = Math.max(10, ...results.map((r) => Number(r.points)));
+  const leader = anyDone ? table[0] : null;
+
+  const track = stages.map((s) => {
+    const p = s.status === "finished" ? 100 : s.status === "active"
+      ? Math.min(100, Math.max(5, (bizDays(s.starts_on, todayNY) / Math.max(1, bizDays(s.starts_on, s.ends_on) + 1)) * 100)) : 0;
+    const win = results.find((r) => r.stage_id === s.id && r.rank === 1);
+    const wp = win && table.find((t) => t.player_id === win.player_id);
+    return `<div class="st ${s.status}"><div class="st-bar"><i style="width:${p}%"></i></div>
+      <b>Stage ${s.number}</b><span>${wp ? `<b class="tk" style="--pc:${esc(wp.color)}">${esc(tk(wp.player_id))}</b> won` : s.status === "active" ? "Racing now" : dateShort(s.starts_on)}</span></div>`;
+  }).join("");
+
+  body.innerHTML = `
+    <section class="exhero season">
+      <div class="exh-top"><div><h2>${esc(season?.name ?? "Season")}</h2><span>${season ? `${dateShort(season.starts_on)} to ${dateShort(season.ends_on)}` : ""}</span></div></div>
+      <div class="champ ${leader ? "" : "empty"}">
+        ${leader ? `<span class="champ-badge" style="--pc:${esc(leader.color)}">${esc(tk(leader.player_id))}</span>
+          <div><span class="champ-l">Season leader</span><b>${esc(leader.display_name)}</b></div>
+          <div class="champ-pts"><b>${Number(leader.points)}</b><span>points</span></div>`
+        : `<div class="champ-seat" aria-hidden="true"></div><div><span class="champ-l">Season leader</span><b>Seat open</b><span class="champ-s">The first stage result fills it</span></div>`}
+      </div>
+      <div class="stages">${track}</div>
+    </section>
+    <section class="xboard index">
+      <div class="ix-head"><span>Player</span><span class="ix-cols">${stages.map((s) => `<i>S${s.number}</i>`).join("")}</span><span>Points</span></div>
+      ${table.map((r, i) => `<div class="xrow ix r${anyDone ? r.rank : 0} ${r.is_me ? "me" : ""}" style="--pc:${esc(r.color)};--i:${i}">
+        <span class="xrank">${anyDone ? r.rank : "–"}</span>
+        <div class="xid"><div class="xline"><span class="xtick">${esc(tk(r.player_id))}</span></div><div class="xsub">${r.is_me ? "You" : esc(r.display_name)}</div></div>
+        <span class="ix-cols">${stages.map((s) => { const x = results.find((z) => z.stage_id === s.id && z.player_id === r.player_id); const v = x ? Number(x.points) : 0;
+          return `<i title="Stage ${s.number}"><em style="height:${x ? Math.max(8, v / maxPts * 100) : 0}%"></em>${x ? `<small>${v}</small>` : ""}</i>`; }).join("")}</span>
+        <div class="xval"><b>${Number(r.points)}</b></div></div>`).join("")}
+    </section>
+    ${invite(table.length)}`;
+  body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
+}
