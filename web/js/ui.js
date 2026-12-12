@@ -42,7 +42,7 @@ export function sheet(render, { onClose } = {}) {
   document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
   // drag down to dismiss
   let y0 = null;
-  el.addEventListener("touchstart", (e) => { if (el.scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener("touchstart", (e) => { if (el.scrollTop <= 0 && !e.target.closest("[data-nodrag]")) y0 = e.touches[0].clientY; }, { passive: true });
   el.addEventListener("touchmove", (e) => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) el.style.transform = `translateY(${dy}px)`; }, { passive: true });
   el.addEventListener("touchend", (e) => {
     if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null; el.style.transform = "";

@@ -3,6 +3,17 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.6.0 (12 December 2026)
+
+- New trade screen: a near full-screen deck with the live price, a Buy/Sell switch that tints the whole deck,
+  a big amount display and a gauge showing how much of your cash is going in (gold when you go all in).
+- **Stop-loss and take-profit.** Tap "Protect this trade" while buying to drag a stop-loss and take-profit along a
+  price rail, or pick a preset. Each side shows the price it sells at and roughly what you'd lose or make.
+- Protect a stock you already own from its page, and edit or remove protection there.
+- The game checks protected stocks every 5 minutes while the market is open. When the price reaches a level,
+  everything in that stock sells at the price at that moment. Protection clears when the stock is sold.
+- The group feed and your history say when a sale was a stop-loss or take-profit (the stock stays hidden in the feed).
+
 ## 0.5.0 (12 December 2026)
 
 - Stock badges now show the company's logo (from Finnhub's company profiles). Stocks without one, mostly ETFs,

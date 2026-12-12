@@ -73,6 +73,7 @@ const orders = [
   { id: 69, symbol: "AAPL", side: "buy", amount: 240, status: "filled", fill_price: 327.4, fill_qty: 0.733, fill_value: 240, created_at: iso(now - 99 * 3600e3), filled_at: iso(now - 99 * 3600e3) },
 ].map((o) => ({ ...o, accounts: { stage_id: 1 } }));
 
+const EXITS = { NVDA: { symbol: "NVDA", stop_price: 114.75, target_price: 143.5, ref_price: 124.73 } };
 export const demo = {
   async session() { return { user: { id: "me", email: "tashen@example.com" } }; },
   onAuth() {},
@@ -119,10 +120,18 @@ export const demo = {
     return { symbol, name: NAMES[symbol] ?? symbol, exchange: "NASDAQ", quote: { c, pc, d: c - pc, dp: ((c - pc) / pc) * 100, o: pc * 1.002, h: c * 1.011, l: pc * 0.992, t: now / 1000 } };
   },
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
-  async buy(symbol, amount) {
+  async exits(symbol) { await wait(60); return EXITS[symbol] ?? null; },
+  async protect(symbol, stop, target) {
+    await wait(300);
+    if (stop == null && target == null) { delete EXITS[symbol]; return { exits: null }; }
+    EXITS[symbol] = { symbol, stop_price: stop, target_price: target, ref_price: (PX[symbol] ?? [100])[0] };
+    return { exits: EXITS[symbol] };
+  },
+  async buy(symbol, amount, ex = {}) {
     await wait(600);
     const [c] = PX[symbol] ?? [100];
-    return { market_open: true, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
+    if (ex.stop || ex.target) EXITS[symbol] = { symbol, stop_price: ex.stop, target_price: ex.target, ref_price: c };
+    return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
   },
   async sell(symbol, o) {
     await wait(600);

@@ -8,3 +8,4 @@ Ideas agreed for later versions. Not built yet.
 - **Stage settings that change through the season,** such as larger starting cash or extra point weight for later stages.
 - **Scoring detail inside a stage.** Weekly points that feed the stage result.
 - **Feed timing setting.** Trades show in the group feed 15 minutes after they fill; this could become a host setting.
+- **Vaulted: short selling.** Considered for later stages; parked for now as too advanced and risky for beginners.

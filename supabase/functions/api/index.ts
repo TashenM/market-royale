@@ -3,6 +3,7 @@
 //   { action: "bars", symbol, range: "1D"|"1W"|"1M"|"3M"|"1Y" }
 //   { action: "buy",  symbol, amount }
 //   { action: "sell", symbol, amount? , qty?, all? }
+//   { action: "protect", symbol, stop?, target? }   (stop-loss / take-profit on the whole position; both null clears)
 //   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
 import { admin, bars, clock, finnhubQuote, saveLogo, livePrice } from "../_shared/market.ts";
 
@@ -51,6 +52,13 @@ Deno.serve(async (req) => {
           price = p.price; source = p.source;
         }
         const amount = body.amount != null ? Number(body.amount) : null;
+        const stop = num(body.stop), target = num(body.target);
+        // check the protection before spending any money
+        if (body.action === "buy" && (stop != null || target != null)) {
+          const ref = price ?? await refPrice(symbol);
+          const bad = exitError(stop, target, ref);
+          if (bad) return reply({ error: bad }, 400);
+        }
         const qty = body.qty != null ? Number(body.qty) : null;
         if ((amount != null && !(amount > 0)) || (qty != null && !(qty > 0))) return reply({ error: "Enter an amount above zero." }, 400);
 
@@ -59,7 +67,20 @@ Deno.serve(async (req) => {
           : await admin.rpc("mr_sell", { p_player: user.id, p_symbol: symbol, p_amount: amount, p_qty: qty, p_all: !!body.all, p_price: price, p_source: source });
         if (error) return reply({ error: error.message }, 400);
         if (price != null) await admin.from("prices").upsert({ symbol, last: price, last_at: new Date().toISOString(), source, updated_at: new Date().toISOString() });
-        return reply({ order: data, market_open: ck.is_open, next_open: ck.next_open });
+        let exits = null;
+        if (body.action === "buy" && (stop != null || target != null)) {
+          const r = await admin.rpc("mr_set_exits", { p_player: user.id, p_symbol: symbol, p_stop: stop, p_target: target, p_ref: price ?? await refPrice(symbol) });
+          exits = r.error ? { error: r.error.message } : r.data;
+        }
+        return reply({ order: data, exits, market_open: ck.is_open, next_open: ck.next_open });
+      }
+
+      case "protect": {
+        const stop = num(body.stop), target = num(body.target);
+        const ref = stop == null && target == null ? null : await refPrice(symbol);
+        const { data, error } = await admin.rpc("mr_set_exits", { p_player: user.id, p_symbol: symbol, p_stop: stop, p_target: target, p_ref: ref });
+        if (error) return reply({ error: error.message }, 400);
+        return reply({ exits: data, ref });
       }
       default:
         return reply({ error: "Unknown action." }, 400);
@@ -69,6 +90,22 @@ Deno.serve(async (req) => {
     return reply({ error: "Something went wrong on our side. Try again shortly." }, 500);
   }
 });
+
+const num = (v: unknown) => (v == null || v === "" ? null : Number(v) > 0 ? Number(v) : null);
+
+// Price that stop-loss / take-profit levels are checked against: live when open, last trade when closed.
+async function refPrice(symbol: string): Promise<number | null> {
+  const p = await livePrice(symbol).catch(() => null);
+  if (p) return p.price;
+  const q = await finnhubQuote(symbol).catch(() => null);
+  return q && q.c > 0 ? q.c : null;
+}
+function exitError(stop: number | null, target: number | null, ref: number | null): string | null {
+  if (!ref) return "We couldn't get a price to check your stop-loss against. Try again in a minute.";
+  if (stop != null && stop >= ref) return `Your stop-loss has to be below the current price of $${ref.toFixed(2)}.`;
+  if (target != null && target <= ref) return `Your take-profit has to be above the current price of $${ref.toFixed(2)}.`;
+  return null;
+}
 
 // Redeems a one-time invite code and creates the player's account.
 async function join(req: Request) {

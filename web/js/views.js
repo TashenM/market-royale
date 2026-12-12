@@ -416,7 +416,7 @@ export async function stock(root, { symbol }) {
     <div class="dock"><button class="btn alt hide" data-act="sell">Sell</button><button class="btn" data-act="buy" disabled>Buy</button></div>`;
   root.querySelector(".back").onclick = () => (history.length > 1 ? history.back() : go("#/trade"));
 
-  const [q, h] = await Promise.all([db.quote(symbol).catch((e) => ({ error: e.message })), state.home ? Promise.resolve(state.home) : refreshHome()]);
+  const [q, h, exits] = await Promise.all([db.quote(symbol).catch((e) => ({ error: e.message })), state.home ? Promise.resolve(state.home) : refreshHome(), db.exits(symbol).catch(() => null)]);
   const head = root.querySelector(".stockhead");
   if (q.error) { head.innerHTML = `<div class="panel"><div class="empty"><b>${esc(symbol)} isn't available</b>${esc(q.error)}</div></div>`; return; }
   const qt = q.quote;
@@ -456,7 +456,11 @@ export async function stock(root, { symbol }) {
         <div><span>Worth now</span><b>${money(pos.value)}</b></div>
         <div><span>Gain or loss</span><b class="${tone(gain)}">${signed(gain)}</b></div>
         <div><span>Shares</span><b>${shares(pos.qty)}</b></div>
-        <div><span>You paid</span><b>${money(pos.cost)}</b></div></div></section>` : ""}
+        <div><span>You paid</span><b>${money(pos.cost)}</b></div></div>
+      <button class="protline ${exits ? "on" : ""}" data-act="protect"><span class="pr-ic">${SHIELD}</span>
+        <span class="min">${exits ? `<b>Protected</b><span>${[exits.stop_price ? `Sells below ${money(exits.stop_price)}` : "", exits.target_price ? `or above ${money(exits.target_price)}` : ""].filter(Boolean).join(" ").replace(/^or a/, "A")}</span>`
+          : `<b>Protect this position</b><span>Add a stop-loss or take-profit</span>`}</span>
+        <span class="pr-state">${exits ? "Edit" : "Add"}</span></button></section>` : ""}
     ${qt ? `<section class="panel"><div class="panel-h"><h2>Today</h2></div><div class="facts">
       <div><span>Open</span><b>${money(qt.o)}</b></div><div><span>Previous close</span><b>${money(qt.pc)}</b></div>
       <div><span>High</span><b>${money(qt.h)}</b></div><div><span>Low</span><b>${money(qt.l)}</b></div></div></section>` : ""}
@@ -472,8 +476,11 @@ export async function stock(root, { symbol }) {
   const buyB = root.querySelector('[data-act="buy"]'), sellB = root.querySelector('[data-act="sell"]');
   buyB.disabled = !h?.account;
   if (pos) sellB.classList.remove("hide");
-  buyB.onclick = () => orderSheet({ side: "buy", symbol, name: q.name, price, after: () => stock(root, { symbol }) });
-  sellB.onclick = () => orderSheet({ side: "sell", symbol, name: q.name, price, pos, after: () => stock(root, { symbol }) });
+  const dayPct = qt?.pc ? ((price - qt.pc) / qt.pc) * 100 : null;
+  const again = () => stock(root, { symbol });
+  buyB.onclick = () => orderSheet({ side: "buy", symbol, name: q.name, price, dayMove: dayPct, pos, exits, after: again });
+  sellB.onclick = () => orderSheet({ side: "sell", symbol, name: q.name, price, dayMove: dayPct, pos, exits, after: again });
+  root.querySelector('[data-act="protect"]')?.addEventListener("click", () => protectSheet({ symbol, name: q.name, price, pos, exits, after: again }));
 }
 
 /** 9:30 am to 4 pm New York, shown in the player's own time. */
@@ -485,76 +492,242 @@ function marketHours() {
   return `${at(9, 30)} to ${at(16, 0)}`;
 }
 
-/* ───────────────────────── order sheet ───────────────────────── */
-function orderSheet({ side, symbol, name, price, pos, after }) {
+/* ───────────────────────── trade deck ───────────────────────── */
+// Price rail for stop-loss / take-profit. Left half: 0.5% to 30% below now. Right half: 0.5% to 50% above.
+const RAIL = { lo: 30, hi: 50, step: 0.5 };
+const railX = (pctMove) => pctMove < 0 ? 50 - (Math.min(-pctMove, RAIL.lo) / RAIL.lo) * 46 : 50 + (Math.min(pctMove, RAIL.hi) / RAIL.hi) * 46;
+const railPct = (x, side) => {
+  const v = side === "stop" ? -((50 - Math.min(50, Math.max(4, x))) / 46) * RAIL.lo : ((Math.max(50, Math.min(96, x)) - 50) / 46) * RAIL.hi;
+  const snapped = Math.round(v / RAIL.step) * RAIL.step;
+  return side === "stop" ? Math.min(-RAIL.step, snapped) : Math.max(RAIL.step, snapped);
+};
+const SHIELD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.6c0 4.4-3.1 8.2-7.5 9.4-4.4-1.2-7.5-5-7.5-9.4V6L12 3z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></svg>`;
+
+/** The protect panel: a price rail with two handles and what each would mean in dollars. Returns get()/set(). */
+function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
+  const st = { stop: initial?.stop ?? null, target: initial?.target ?? null }; // percent moves from now, or null when off
+  host.innerHTML = `
+    <div class="rail" data-nodrag>
+      <div class="rail-track"><i class="z-stop"></i><i class="z-target"></i></div>
+      <div class="rail-now" style="left:50%"><span>Now</span><b>${money(price)}</b></div>
+      <button class="rail-h stop" data-h="stop" aria-label="Stop-loss level"><span class="tag"></span></button>
+      <button class="rail-h target" data-h="target" aria-label="Take-profit level"><span class="tag"></span></button>
+    </div>
+    <div class="exitcards">
+      ${["stop", "target"].map((k) => `
+      <div class="exitcard ${k}" data-k="${k}">
+        <div class="ec-top"><b>${k === "stop" ? "Stop-loss" : "Take-profit"}</b>
+          <button class="switch" role="switch" data-sw="${k}" aria-label="${k === "stop" ? "Stop-loss" : "Take-profit"}"><i></i></button></div>
+        <div class="ec-pct num"></div>
+        <div class="ec-px"></div>
+        <div class="ec-out"></div>
+        <div class="ec-pre">${(k === "stop" ? [-5, -10, -20] : [10, 25, 50]).map((v) => `<button data-p="${v}">${v > 0 ? "+" : ""}${v}%</button>`).join("")}</div>
+      </div>`).join("")}
+    </div>
+    <p class="rail-note">Checked every 5 minutes while the market is open. When the price reaches a level, all your ${esc(symbol)} sells at the price at that moment.</p>`;
+  const rail = host.querySelector(".rail");
+  const draw = () => {
+    for (const k of ["stop", "target"]) {
+      const on = st[k] != null, v = st[k] ?? (k === "stop" ? -10 : 20), px = price * (1 + v / 100);
+      const h = rail.querySelector(`.rail-h.${k}`), card = host.querySelector(`.exitcard.${k}`);
+      h.style.left = railX(v) + "%"; h.classList.toggle("off", !on);
+      h.querySelector(".tag").textContent = money(px);
+      rail.querySelector(`.z-${k}`).style.cssText = k === "stop" ? `left:${railX(v)}%;right:50%` : `left:50%;right:${100 - railX(v)}%`;
+      rail.querySelector(`.z-${k}`).classList.toggle("off", !on);
+      card.classList.toggle("off", !on);
+      card.querySelector(".switch").setAttribute("aria-checked", on);
+      card.querySelector(".ec-pct").textContent = on ? `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(v % 1 ? 1 : 0)}%` : "Off";
+      card.querySelector(".ec-px").textContent = on ? `Sells at ${money(px)}` : k === "stop" ? "No floor" : "No target";
+      const dollars = stake * v / 100;
+      const vsPaid = paid ? stake * (1 + v / 100) - paid : null;
+      card.querySelector(".ec-out").innerHTML = !on ? (k === "stop" ? "Limit how much you can lose" : "Lock in a gain automatically")
+        : vsPaid != null ? `About <b>${signed(vsPaid)}</b> on what you paid`
+        : `About <b>${signed(dollars)}</b> on this buy`;
+      card.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", on && Number(b.dataset.p) === v));
+    }
+    onChange?.(get());
+  };
+  const get = () => ({
+    stop: st.stop != null ? Math.round(price * (1 + st.stop / 100) * 100) / 100 : null,
+    target: st.target != null ? Math.round(price * (1 + st.target / 100) * 100) / 100 : null,
+    stopPct: st.stop, targetPct: st.target,
+  });
+  // dragging: snaps to half-percent steps with a light tick on each step
+  rail.querySelectorAll(".rail-h").forEach((h) => {
+    const k = h.dataset.h;
+    h.addEventListener("pointerdown", (e) => {
+      h.setPointerCapture(e.pointerId); h.classList.add("drag"); rail.classList.add("dragging");
+      if (st[k] == null) { st[k] = k === "stop" ? -10 : 20; }
+      const move = (ev) => {
+        const r = rail.getBoundingClientRect(), x = ((ev.clientX - r.left) / r.width) * 100;
+        const v = railPct(x, k);
+        if (v !== st[k]) { st[k] = v; navigator.vibrate?.(4); draw(); }
+      };
+      const up = () => { h.classList.remove("drag"); rail.classList.remove("dragging"); h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up); };
+      h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+      draw();
+    });
+    h.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: -RAIL.step, ArrowRight: RAIL.step }[e.key]; if (!d) return;
+      e.preventDefault(); st[k] = railPct(railX((st[k] ?? (k === "stop" ? -10 : 20)) + d), k); draw();
+    });
+  });
+  host.querySelectorAll("[data-sw]").forEach((b) => b.onclick = () => { const k = b.dataset.sw; st[k] = st[k] == null ? (k === "stop" ? -10 : 20) : null; navigator.vibrate?.(8); draw(); });
+  host.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { const k = b.closest(".exitcard").dataset.k; st[k] = Number(b.dataset.p); navigator.vibrate?.(6); draw(); });
+  draw();
+  return { get, set(stake2) { stake = stake2; draw(); } };
+}
+
+const pctOf = (level, price) => level ? Math.round(((level / price) - 1) * 100 / RAIL.step) * RAIL.step : null;
+
+function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits, after }) {
   const h = state.home, open = h?.clock?.is_open;
   const cash = Number(h?.account?.cash ?? 0);
   const posValue = Number(pos?.value ?? 0);
-  let amt = "", mode = "amount", busy = false;
-  sheet((el, close) => {
-    el.innerHTML = `<div class="grab"></div>
-      <div class="order-head">${tile(symbol)}<div><h2>${side === "buy" ? "Buy" : "Sell"} ${esc(symbol)}</h2>
-        <p class="sub">${side === "buy" ? `${money(cash)} available` : `You own ${money(posValue)}, ${shares(pos.qty)} shares`}</p></div></div>
-      ${side === "sell" ? `<div class="toggle" role="group"><button data-m="amount" aria-pressed="true">An amount</button><button data-m="all" aria-pressed="false">Everything</button></div>` : ""}
-      <div class="amount num blank" aria-live="polite">$0</div>
-      <div class="amount-note"></div>
-      <div class="quick">${(side === "buy" ? [25, 50, 100] : [25, 50]).map((v) => `<button data-q="${v}">$${v}</button>`).join("")}<button data-q="max">${side === "buy" ? "All cash" : "Half"}</button></div>
-      <div class="keys">${["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"].map((k) => `<button data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? icon.del : k}</button>`).join("")}</div>
-      <div class="go"></div>`;
-    const sl = slider(el.querySelector(".go"), side === "buy" ? "Slide to buy" : "Slide to sell", () => submit());
-    const amountEl = el.querySelector(".amount");
+  let side = startSide, amt = "", mode = "amount", busy = false, view = "keys", prot = { stop: null, target: null };
+  const initialExits = exits ? { stop: pctOf(Number(exits.stop_price), price), target: pctOf(Number(exits.target_price), price) } : null;
 
+  sheet((el, close) => {
+    el.classList.add("deck");
+    el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
+      <div class="deck-head">${tile(symbol)}
+        <div class="min"><h2>${esc(symbol)}</h2><p class="sub">${esc(name ?? "")}</p></div>
+        <div class="deck-px"><b class="num">${money(price)}</b><span class="${tone(dayMove)}"><i class="live-dot ${open ? "on" : ""}"></i>${dayMove != null ? pct(dayMove) : ""} today</span></div>
+      </div>
+      ${pos ? `<div class="sides" role="tablist" data-nodrag><span class="thumb"></span><button data-side="buy" role="tab">Buy</button><button data-side="sell" role="tab">Sell</button></div>` : ""}
+      <div class="stage">
+        <div class="amount num blank" aria-live="polite">$0</div>
+        <div class="amount-note"></div>
+        <div class="gauge" aria-hidden="true"><i></i><span class="g25"></span><span class="g50"></span><span class="g75"></span></div>
+        <div class="gauge-l"><span class="gl-a"></span><span class="gl-b"></span></div>
+      </div>
+      <div class="toggle sellmode hide" role="group"><button data-m="amount" aria-pressed="true">An amount</button><button data-m="all" aria-pressed="false">Everything</button></div>
+      <div class="quick"></div>
+      <button class="protect-row" type="button">
+        <span class="pr-ic">${SHIELD}</span>
+        <span class="min"><b>Protect this trade</b><span class="pr-sub">Add a stop-loss or take-profit</span></span>
+        <span class="pr-state">Off</span><span class="pr-chev">${icon.chev ?? "›"}</span>
+      </button>
+      <div class="panes">
+        <div class="keys">${["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"].map((k) => `<button data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? icon.del : k}</button>`).join("")}</div>
+        <div class="protect hide"></div>
+      </div>
+      <div class="go-wrap"><div class="go" data-nodrag></div></div>`;
+
+    const sl = slider(el.querySelector(".go"), "Slide to buy", () => submit());
+    const amountEl = el.querySelector(".amount"), protectEl = el.querySelector(".protect");
+    const stake = () => side === "buy" ? Number(amt || 0) : 0;
+    let panel = null;
+    const ensurePanel = () => panel ??= protectPanel(protectEl, {
+      symbol, price, stake: stake() || 100, paid: null, initial: initialExits ?? { stop: -10, target: 20 },
+      onChange: (p) => { prot = p; drawProtect(); },
+    });
+
+    const max = () => side === "buy" ? cash : posValue;
     const valid = () => {
-      const n = Number(amt || 0), max = side === "buy" ? cash : posValue;
       if (side === "sell" && mode === "all") return true;
-      return n >= 1 && n <= max + 0.004;
+      const n = Number(amt || 0);
+      return n >= 1 && n <= max() + 0.004;
+    };
+    const drawProtect = () => {
+      const row = el.querySelector(".protect-row"), on = prot.stop != null || prot.target != null;
+      row.classList.toggle("on", on); row.classList.toggle("open", view === "protect");
+      el.querySelector(".protect-row b").textContent = on ? "Protected" : "Protect this trade";
+      el.querySelector(".pr-sub").textContent = !on ? "Add a stop-loss or take-profit"
+        : prot.stop != null && prot.target != null ? "Stop-loss and take-profit set" : prot.stop != null ? "Stop-loss set" : "Take-profit set";
+      el.querySelector(".pr-state").textContent = view === "protect" ? "Done" : !on ? "Off"
+        : [prot.stopPct != null ? `${prot.stopPct}%` : null, prot.targetPct != null ? `+${prot.targetPct}%` : null].filter(Boolean).join("  ");
     };
     const draw = () => {
-      const n = Number(amt || 0), max = side === "buy" ? cash : posValue, all = side === "sell" && mode === "all";
+      el.dataset.side = side;
+      const n = Number(amt || 0), all = side === "sell" && mode === "all";
       let note = "", err = false;
       if (all) note = `${shares(pos.qty)} shares, worth about ${money(posValue)} now.`;
-      else if (n > max + 0.004) { note = side === "buy" ? `You have ${money(cash)} to spend.` : `You own ${money(posValue)} of ${symbol}.`; err = true; }
+      else if (n > max() + 0.004) { note = side === "buy" ? `You have ${money(cash)} to spend.` : `You own ${money(posValue)} of ${symbol}.`; err = true; }
       else if (n > 0 && n < 1) { note = "The smallest order is $1."; err = true; }
-      else if (n > 0 && price) note = `About ${shares(n / price)} shares at ${money(price)}.`;
-      if (!open && !err) note += `${note ? " " : ""}The market is closed, so this fills at the opening price ${whenOpens(h?.clock?.next_open)}.`;
+      else if (n > 0 && price) note = `About ${Number((n / price).toFixed(n / price < 1 ? 4 : 3))} shares at ${money(price)}`;
+      else note = side === "buy" ? `${money(cash)} available` : `You own ${money(posValue)}`;
+      if (!open && !err && n > 0) note += `. Fills at the opening price ${whenOpens(h?.clock?.next_open)}.`;
       amountEl.textContent = all ? "Everything" : amt ? "$" + amt.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "$0";
       amountEl.classList.toggle("blank", !amt && !all);
-      amountEl.style.fontSize = all ? "52px" : "";
+      amountEl.classList.toggle("words", all);
       const ne = el.querySelector(".amount-note"); ne.textContent = note; ne.classList.toggle("err", err);
-      el.querySelector(".go").classList.toggle("off", !valid());
-      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}` : "Slide to buy") : all ? `Slide to sell all ${symbol}` : valid() ? `Slide to sell ${money(n)}` : "Slide to sell";
-      el.querySelector(".keys").classList.toggle("hide", all);
+
+      // the gauge: how much of your cash (or of this holding) is going in
+      const share = all ? 1 : Math.min(1, n / (max() || 1));
+      const g = el.querySelector(".gauge");
+      g.style.setProperty("--f", share);
+      g.classList.toggle("allin", share >= 0.995 && n > 0 || all);
+      g.classList.toggle("over", err && n > max());
+      el.querySelector(".gl-a").textContent = all ? "All of it" : n > 0 ? `${Math.round(share * 100)}% of ${side === "buy" ? "your cash" : "this holding"}` : side === "buy" ? "Your cash" : "Your holding";
+      el.querySelector(".gl-b").textContent = share >= 0.995 && n > 0 && side === "buy" ? "All in" : money(max());
+
+      el.querySelector(".quick").innerHTML = (side === "buy" ? [["25", "$25"], ["50", "$50"], ["100", "$100"], ["max", "All cash"]] : [["25", "$25"], ["50", "$50"], ["half", "Half"]])
+        .map(([v, l]) => `<button data-q="${v}">${l}</button>`).join("");
+      el.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
+        const v = b.dataset.q;
+        amt = v === "max" ? (Math.floor(cash * 100) / 100).toFixed(2) : v === "half" ? (Math.floor(posValue * 50) / 100).toFixed(2) : v;
+        if (view === "protect") showView("keys");
+        navigator.vibrate?.(6); bump(); draw();
+      });
+
+      el.querySelector(".sellmode").classList.toggle("hide", side !== "sell");
+      el.querySelector(".protect-row").classList.toggle("hide", side !== "buy");
+      el.querySelector(".keys").classList.toggle("hide", all || view === "protect");
       el.querySelector(".quick").classList.toggle("hide", all);
+      if (panel && side === "buy") panel.set(n || 100);
+      el.querySelector(".go").classList.toggle("off", !valid());
+      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}` : "Slide to buy")
+        : all ? `Slide to sell all ${symbol}` : valid() ? `Slide to sell ${money(n)}` : "Slide to sell";
+      drawProtect();
     };
-    const bump = () => { amountEl.classList.add("bump"); setTimeout(() => amountEl.classList.remove("bump"), 110); };
+    const showView = (v) => {
+      view = v;
+      if (v === "protect") ensurePanel();
+      protectEl.classList.toggle("hide", v !== "protect");
+      el.querySelector(".panes").dataset.view = v;
+      draw();
+    };
+    const bump = () => { amountEl.classList.remove("bump"); void amountEl.offsetWidth; amountEl.classList.add("bump"); };
+
     el.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
       const k = b.dataset.k;
       if (k === "del") amt = amt.slice(0, -1);
       else if (k === ".") { if (!amt.includes(".")) amt = (amt || "0") + "."; }
       else if (!(amt.includes(".") && amt.split(".")[1].length >= 2) && amt.replace(".", "").length < 7) amt = amt === "0" ? k : amt + k;
-      bump(); draw();
-    });
-    el.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
-      const v = b.dataset.q;
-      amt = v === "max" ? (side === "buy" ? Math.floor(cash * 100) / 100 : Math.floor(posValue * 50) / 100).toFixed(2) : String(v);
-      bump(); draw();
+      navigator.vibrate?.(3); bump(); draw();
     });
     el.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => {
       mode = b.dataset.m;
       el.querySelectorAll("[data-m]").forEach((x) => x.setAttribute("aria-pressed", x === b));
       draw();
     });
+    el.querySelectorAll("[data-side]").forEach((b) => b.onclick = () => {
+      if (side === b.dataset.side) return;
+      side = b.dataset.side; amt = ""; mode = "amount";
+      el.querySelectorAll("[data-side]").forEach((x) => x.setAttribute("aria-selected", x === b));
+      if (view === "protect") showView("keys");
+      navigator.vibrate?.(10); draw();
+    });
+    el.querySelectorAll("[data-side]").forEach((x) => x.setAttribute("aria-selected", x.dataset.side === side));
+    el.querySelector(".amount").onclick = () => view === "protect" && showView("keys");
+    el.querySelector(".protect-row").onclick = () => { navigator.vibrate?.(8); showView(view === "protect" ? "keys" : "protect"); };
+    if (initialExits && side === "buy") { ensurePanel(); prot = panel.get(); }
 
     async function submit() {
       if (busy || !valid()) { sl.reset(); return; }
       busy = true; sl.label = side === "buy" ? "Buying…" : "Selling…";
+      el.classList.add("sending");
       try {
         const n = Math.round(Number(amt) * 100) / 100;
-        const res = side === "buy" ? await db.buy(symbol, n) : await db.sell(symbol, mode === "all" ? { all: true } : { amount: n });
+        const protOn = side === "buy" && (prot.stop != null || prot.target != null);
+        const res = side === "buy" ? await db.buy(symbol, n, protOn ? { stop: prot.stop, target: prot.target } : {}) : await db.sell(symbol, mode === "all" ? { all: true } : { amount: n });
         const o = res.order, filled = o.status === "filled";
         const value = filled ? o.fill_value : o.amount;
         const opensAt = res.next_open || h?.clock?.next_open;
-        el.innerHTML = `<div class="grab"></div>
+        const ex = res.exits && !res.exits.error ? res.exits : null;
+        el.classList.remove("sending");
+        el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
           <div class="ticket">
             <div class="tk-top">${tile(symbol)}<div><b>${filled ? (side === "buy" ? "Bought" : "Sold") : side === "buy" ? "Buy order" : "Sell order"} ${esc(symbol)}</b><span>${esc(name ?? symbol)}</span></div></div>
             <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : "Queued"}</div>
@@ -563,19 +736,51 @@ function orderSheet({ side, symbol, name, price, pos, after }) {
             <dl>${filled
               ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div><div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
               : `<div><dt>Fills at</dt><dd>Open price</dd></div><div><dt>When</dt><dd>${time(opensAt)}</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`}</dl>
+            ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
           </div>
-          <p class="done-note">${filled ? (side === "buy" ? "It's in your portfolio now." : "The cash is back in your account.") : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
+          <p class="done-note">${res.exits?.error ? `The buy went through, but the protection didn't: ${esc(res.exits.error)} You can add it from the stock page.`
+            : filled ? (side === "buy" ? (ex ? "It's in your portfolio, protected." : "It's in your portfolio now.") : "The cash is back in your account.")
+            : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
           <button class="btn block">Done</button>`;
         if (filled) { burst(el.querySelector(".ticket")); navigator.vibrate?.([12, 40, 18]); }
         el.querySelector(".btn").onclick = close;
         await refreshHome().catch(() => {});
         after?.();
       } catch (e) {
-        busy = false; sl.reset(); draw();
+        busy = false; el.classList.remove("sending"); sl.reset(); draw();
         const ne = el.querySelector(".amount-note"); ne.textContent = e.message; ne.classList.add("err");
       }
     }
     draw();
+  });
+}
+
+/** Stop-loss / take-profit on a stock you already own. */
+function protectSheet({ symbol, name, price, pos, exits, after }) {
+  const initial = exits ? { stop: pctOf(Number(exits.stop_price), price), target: pctOf(Number(exits.target_price), price) } : { stop: -10, target: 20 };
+  sheet((el, close) => {
+    el.classList.add("deck"); el.dataset.side = "buy";
+    el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
+      <div class="deck-head">${tile(symbol)}<div class="min"><h2>Protect ${esc(symbol)}</h2><p class="sub">${money(pos.value)} worth, ${shares(pos.qty)} shares</p></div>
+        <div class="deck-px"><b class="num">${money(price)}</b><span class="muted">now</span></div></div>
+      <div class="protect"></div>
+      <p class="amount-note err"></p>
+      <div class="deck-actions">${exits ? `<button class="btn alt" data-a="remove">Remove</button>` : ""}<button class="btn" data-a="save">Save</button></div>`;
+    const panel = protectPanel(el.querySelector(".protect"), { symbol, price, stake: Number(pos.value), paid: Number(pos.cost), initial });
+    el.querySelector('[data-a="save"]').onclick = () => go(panel.get());
+    el.querySelector('[data-a="remove"]')?.addEventListener("click", () => go({ stop: null, target: null }));
+    async function go(p) {
+      el.querySelectorAll(".deck-actions .btn").forEach((b) => b.disabled = true);
+      try {
+        await db.protect(symbol, p.stop, p.target);
+        navigator.vibrate?.([10, 30, 10]);
+        toast(p.stop == null && p.target == null ? `Protection removed from ${symbol}` : `${symbol} is protected`);
+        close(); after?.();
+      } catch (e) {
+        el.querySelectorAll(".deck-actions .btn").forEach((b) => b.disabled = false);
+        el.querySelector(".amount-note").textContent = e.message;
+      }
+    }
   });
 }
 
@@ -607,7 +812,9 @@ function feedItem(e) {
   if (e.kind === "trade") {
     const d = e.data, buy = d.side === "buy";
     const amt = `<span class="amt">${money(d.amount)}</span>`;
-    body = `<p>${who} ${buy ? "bought" : d.all ? "cashed out" : "sold"} ${amt}</p>
+    const how = d.via === "stop" ? "'s stop-loss sold" : d.via === "target" ? "'s take-profit sold" : null;
+    const whoIs = how && e.who.me ? "<b>Your</b>" : who;
+    body = `<p>${how ? `${whoIs}${e.who.me ? how.slice(2) : how}` : `${who} ${buy ? "bought" : d.all ? "cashed out" : "sold"}`} ${amt}</p>
       <div class="fi-meta"><span class="hidden-sym" aria-label="Stock hidden">${icon.lock}Stock hidden</span>${!buy && d.result != null ? `<span class="chip ${tone(d.result)}">${signed(d.result)}${d.result_pct != null ? ` (${pct(d.result_pct)})` : ""}</span>` : ""}<span>${ago(e.at)}</span></div>`;
   } else if (e.kind === "week_win") {
     cls = "win";
@@ -687,7 +894,8 @@ function orderRow(o) {
   const verb = o.side === "buy" ? "Bought" : "Sold";
   const status = { queued: `<span class="pill wait">Waiting</span>`, cancelled: `<span class="pill">Cancelled</span>`, rejected: `<span class="pill">Didn't go through</span>` }[o.status];
   const title = o.status === "filled" ? `${verb} ${esc(o.symbol)}` : `${o.side === "buy" ? "Buy" : "Sell"} ${esc(o.symbol)}`;
-  const sub = o.status === "filled" ? `${shares(o.fill_qty)} shares at ${money(o.fill_price)}` : esc(o.note ?? `Placed ${time(o.created_at)}`);
+  const via = { stop: "Stop-loss, ", target: "Take-profit, " }[o.fill_source] ?? "";
+  const sub = o.status === "filled" ? `${via}${shares(o.fill_qty)} shares at ${money(o.fill_price)}` : esc(o.note ?? `Placed ${time(o.created_at)}`);
   const val = o.status === "filled" ? o.fill_value : o.amount;
   return `<a class="row" href="#/stock/${esc(o.symbol)}">${tile(o.symbol)}
     <div class="min"><div class="t1">${title}</div><div class="t2">${sub}</div></div>

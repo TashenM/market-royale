@@ -80,6 +80,27 @@ Deno.serve(async (req) => {
         }));
         await admin.from("prices").upsert(rows);
       }
+      // 4b. stop-loss and take-profit: checked against the real-time price, sold at that price
+      {
+        const { data: live } = await admin.rpc("mr_live_exits");
+        const bySym = new Map<string, any[]>();
+        for (const e of live ?? []) bySym.set(e.symbol, [...(bySym.get(e.symbol) ?? []), e]);
+        let fired = 0;
+        for (const [sym, rows] of bySym) {
+          let q;
+          try { q = await finnhubQuote(sym); } catch { continue; }
+          const fresh = q?.c > 0 && q.t && Date.now() / 1000 - q.t < 300;
+          if (!fresh) continue;
+          for (const e of rows) {
+            const why = e.stop_price != null && q.c <= Number(e.stop_price) ? "stop"
+                      : e.target_price != null && q.c >= Number(e.target_price) ? "target" : null;
+            if (!why) continue;
+            const { error } = await admin.rpc("mr_sell", { p_player: e.player_id, p_symbol: sym, p_amount: null, p_qty: null, p_all: true, p_price: q.c, p_source: why });
+            if (error) log.push(`${why} ${sym}: ${error.message}`); else fired++;
+          }
+        }
+        if (bySym.size) log.push(`exits checked ${bySym.size}, fired ${fired}`);
+      }
       if (ny.minutes % 15 < 5) await admin.rpc("mr_snapshot");
     } else if (ny.minutes >= 16 * 60 + 5 && (await meta("closed_for")) !== ny.date) {
       // 5. after the close: official closing prices (Finnhub's last price is the 4 pm close)

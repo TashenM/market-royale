@@ -74,7 +74,9 @@ export const db = CONFIG.demo ? demo : {
 
   quote: (symbol) => api({ action: "quote", symbol }),
   bars: (symbol, range) => api({ action: "bars", symbol, range }),
-  buy: (symbol, amount) => api({ action: "buy", symbol, amount }),
+  buy: (symbol, amount, exits = {}) => api({ action: "buy", symbol, amount, stop: exits.stop ?? null, target: exits.target ?? null }),
+  protect: (symbol, stop, target) => api({ action: "protect", symbol, stop: stop ?? null, target: target ?? null }),
+  exits: async (symbol) => (must(await sb.from("exits").select("symbol,stop_price,target_price,ref_price").eq("symbol", symbol)))[0] ?? null,
   sell: (symbol, opts) => api({ action: "sell", symbol, ...opts }),
   cancel: async (id) => must(await sb.rpc("cancel_order", { p_order: id })),
 
