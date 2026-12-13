@@ -3,6 +3,19 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.9.0 (13 December 2026)
+
+- **Welcome guide.** New players see "Welcome to the market, rookie" the first time they sign in: what the game is
+  in three short beats, then "Show me around".
+- **A short tour on each tab** the first time it's opened (Home, Ladder, Trade, a stock page, Activity): a spotlight,
+  a hand-drawn arrow and one or two lines per step, with Next and Skip.
+- **Trade tours:** the first time you open the trade screen, and the first time you open stop-loss and take-profit.
+- What each player has seen is saved to their account, so tours never repeat, even on another phone.
+  Players who joined before 0.9.0 skip them.
+- **Replay the welcome guide** from your profile.
+- **Preview code** for testing the first-time experience on sample data: enter it on the invite screen.
+  Nothing real is created or changed.
+
 ## 0.8.0 (12 December 2026)
 
 - **Ladder rows redesigned as a broker's watchlist.** Each player shows their ticker, a mini candlestick chart of

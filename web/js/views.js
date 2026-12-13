@@ -1,5 +1,6 @@
 // Screens.
 import { db } from "./data.js";
+import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
 import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
 import { icon, toast, sheet, chart, countUp, burst, slider, symColor, theme } from "./ui.js";
@@ -69,6 +70,11 @@ export function signIn(root, mode = "in") {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const b = f.querySelector(".btn"); b.disabled = true; b.textContent = "Joining…";
+    // the master preview code: play the first-time experience on sample data
+    if (f.code.value.replace(/[^A-Z0-9]/g, "") === "ROOKPREV") {
+      try { sessionStorage.setItem("mr.preview", "1"); sessionStorage.setItem("mr.previewName", f.name.value.trim() || "Rookie"); } catch { /* ignore */ }
+      history.replaceState(null, "", location.pathname + "#/"); location.reload(); return;
+    }
     try {
       await db.join({ code: f.code.value, name: f.name.value.trim(), email: f.email.value.trim().toLowerCase(), password: f.password.value });
       history.replaceState(null, "", location.pathname + "#/"); location.reload();
@@ -557,7 +563,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
     };
     const showView = (v) => {
       view = v;
-      if (v === "protect") ensurePanel();
+      if (v === "protect") { ensurePanel(); setTimeout(() => runSheetGuide("protect"), 100); }
       protectEl.classList.toggle("hide", v !== "protect");
       el.querySelector(".panes").dataset.view = v;
       draw();
@@ -587,6 +593,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
     el.querySelector(".amount").onclick = () => view === "protect" && showView("keys");
     el.querySelector(".protect-row").onclick = () => { navigator.vibrate?.(8); showView(view === "protect" ? "keys" : "protect"); };
     if (initialExits && side === "buy") { ensurePanel(); prot = panel.get(); }
+    if (side === "buy") runSheetGuide("deck");
 
     async function submit() {
       if (busy || !valid()) { sl.reset(); return; }
@@ -795,6 +802,7 @@ function profileSheet(me) {
         ${["system", "light", "dark"].map((k) => `<button data-t="${k}" aria-pressed="${t === k}">${k === "system" ? "Match phone" : k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div></div>
       <button class="btn block save" style="margin-top:22px">Save</button>
       ${me.is_admin ? `<button class="btn alt block invite" style="margin-top:10px">Invite a player</button>` : ""}
+      <button class="btn alt block replay" style="margin-top:10px">Replay the welcome guide</button>
       <button class="btn alt block pw" style="margin-top:10px">Change password</button>
       <button class="btn alt block out" style="margin-top:10px">Sign out</button>
       <p class="sub" style="text-align:center;margin-top:16px;font-size:13px">Market Royale ${esc(CONFIG.version)}</p>`;
@@ -827,6 +835,7 @@ function profileSheet(me) {
         toast(e.message);
       }
     };
+    el.querySelector(".replay").onclick = async () => { await replayGuide(); close(); location.hash = "#/"; window.dispatchEvent(new HashChangeEvent("hashchange")); };
     el.querySelector(".out").onclick = async () => { await db.signOut(); location.hash = "#/"; location.reload(); };
     el.querySelector(".pw").onclick = () => { close(); setTimeout(passwordSheet, 320); };
     el.querySelector(".invite")?.addEventListener("click", () => { close(); setTimeout(inviteSheet, 320); });

@@ -2,6 +2,10 @@
 import { CONFIG } from "./config.js";
 import { demo } from "./demo.js";
 
+// Preview: the master code plays the first-time experience on sample data. Nothing real is touched.
+export const PREVIEW = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
+const useDemo = CONFIG.demo || PREVIEW;
+
 let sb = null;
 if (!CONFIG.demo) {
   sb = window.supabase.createClient(CONFIG.url, CONFIG.key, {
@@ -24,7 +28,7 @@ async function api(body) {
   return data;
 }
 
-export const db = CONFIG.demo ? demo : {
+export const db = useDemo ? demo : {
   async session() { return (await sb.auth.getSession()).data.session; },
   onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => cb(s)); },
   async signIn(email, password) {
@@ -91,5 +95,6 @@ export const db = CONFIG.demo ? demo : {
   },
   feed: async (before) => must(await sb.rpc("group_feed", { p_before: before ?? null, p_limit: 60 })),
   react: async (key, emoji) => must(await sb.rpc("react", { p_key: key, p_emoji: emoji })),
+  async saveGuide(id, guide) { must(await sb.from("players").update({ guide }).eq("id", id)); },
   async saveProfile(id, patch) { must(await sb.from("players").update(patch).eq("id", id)); },
 };

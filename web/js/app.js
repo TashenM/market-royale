@@ -4,6 +4,8 @@ import { CONFIG } from "./config.js";
 import { icon, theme, startLogos } from "./ui.js";
 import { state, signIn, home, trade, stock, activity } from "./views.js";
 import { ladderScreen } from "./exchange.js";
+import { runGuide } from "./guide.js";
+import { PREVIEW } from "./data.js";
 
 const root = document.getElementById("app");
 const routes = [
@@ -28,7 +30,10 @@ async function render() {
     if (!m) continue;
     root.innerHTML = `<main class="screen"></main>${hash.startsWith("#/stock/") ? "" : tabs(tab)}`;
     window.scrollTo(0, 0);
-    try { await view(root.querySelector("main"), params ? params(m) : {}); }
+    try {
+      await view(root.querySelector("main"), params ? params(m) : {});
+      runGuide(hash.startsWith("#/stock/") ? "stock" : tab);
+    }
     catch (e) {
       console.error(e);
       root.querySelector("main").innerHTML = `<header class="bar"><h1>Market Royale</h1></header>
@@ -52,6 +57,13 @@ async function start() {
     return;
   }
   state.user = session.user;
+  if (PREVIEW) {
+    const b = document.createElement("div");
+    b.className = "preview-bar";
+    b.innerHTML = `<span>Preview with sample data. Nothing here is real.</span><button type="button">Exit</button>`;
+    b.querySelector("button").onclick = () => { sessionStorage.removeItem("mr.preview"); sessionStorage.removeItem("mr.previewName"); sessionStorage.removeItem("mr.previewGuide"); location.hash = "#/"; location.reload(); };
+    document.body.append(b);
+  }
   db.onAuth((s) => { if (!s) location.reload(); });
   window.addEventListener("hashchange", render);
   // keep numbers fresh while the app is in front

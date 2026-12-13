@@ -1,5 +1,13 @@
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
-const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH" };
+const ROOKIE = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
+const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH", guide: {} };
+try {   // in preview, you play a brand-new rookie
+  if (sessionStorage.getItem("mr.preview") === "1") {
+    const n = sessionStorage.getItem("mr.previewName") || "Rookie";
+    Object.assign(me, { display_name: n, ticker: (n.toUpperCase().replace(/[^A-Z]/g, "") + "XX").slice(0, 4), is_admin: false,
+      guide: JSON.parse(sessionStorage.getItem("mr.previewGuide") || "{}") });
+  }
+} catch { /* no storage */ }
 const players = [
   me,
   { id: "p2", display_name: "Keegan", color: "#ff8a3d", ticker: "KEEG" },
@@ -65,7 +73,8 @@ curve.push([iso(now), +(equity - deposits).toFixed(2)]);
 const ladderRows = () => {
   const rows = [
     { player_id: "p3", display_name: "Aisha", color: "#20c997", earnings: 71.4, equity: 1171.4, earnings_prev: 52.1, week_earnings: 18.2 },
-    { player_id: "me", display_name: "Tashen", color: "#5b5bff", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0, week_earnings: +(equity - deposits - 70.11).toFixed(2) },
+    ROOKIE ? { player_id: "me", display_name: me.display_name, color: me.color, earnings: 0, equity: 1000, earnings_prev: 0, week_earnings: 0 }
+      : { player_id: "me", display_name: "Tashen", color: "#5b5bff", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0, week_earnings: +(equity - deposits - 70.11).toFixed(2) },
     { player_id: "p2", display_name: "Keegan", color: "#ff8a3d", earnings: 12.85, equity: 1112.85, earnings_prev: -8.2, week_earnings: 51.3 },
     { player_id: "p4", display_name: "Liam", color: "#d14dd6", earnings: -33.6, equity: 1066.4, earnings_prev: -20.4, week_earnings: -9.75 },
   ].sort((a, b) => b.earnings - a.earnings);
@@ -112,12 +121,15 @@ export const demo = {
       clock: { is_open: true, next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
       positions, queued, curve,
+      ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
+        week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 0, earnings: 0, next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } } } : {}),
     };
   },
   async players() { return players; },
   async race(stageId, week) {
     await wait(200);
     const ps = raceSeries(week);
+    if (ROOKIE) { const r = ps.find((p) => p.me); r.name = me.display_name; r.ticker = me.ticker; r.series = r.series.map(([t]) => [t, 0]); r.now = 0; }
     const today = Date.UTC(2026, 11, 17, 5);
     ps.forEach((p) => {
       const before = p.series.filter(([t]) => new Date(t).getTime() < today).at(-1);
@@ -178,17 +190,19 @@ export const demo = {
   },
   async cancel() { await wait(); },
   async activity() {
+    if (ROOKIE) return { orders: [], cash: [{ kind: "start", amount: 1000, week: 2, at: iso(now - 2 * 3600e3), accounts: { stage_id: 1 } }] };
     return { orders, cash: [
       { kind: "topup", amount: 100, week: 2, at: iso(now - 80 * 3600e3), accounts: { stage_id: 1 } },
       { kind: "start", amount: 1000, week: 1, at: iso(now - 100 * 3600e3), accounts: { stage_id: 1 } },
     ] };
   },
   async saveProfile(_id, patch) { Object.assign(me, patch); },
+  async saveGuide(_id, guide) { me.guide = guide; try { sessionStorage.setItem("mr.previewGuide", JSON.stringify(guide)); } catch { /* ignore */ } },
   async feed() {
     await wait(200);
     const W = (id, name, color) => ({ id, name, color, me: id === "me" });
     const K = W("p2", "Keegan", "#ff8a3d"), A = W("p3", "Aisha", "#20c997"), L = W("p4", "Liam", "#d14dd6"), T = W("me", "Tashen", "#5b5bff");
-    return [
+    const all = [
       { key: "o:120", at: iso(now - 18 * 60e3), kind: "trade", who: K, data: { side: "buy", amount: 400 }, reactions: { "🔥": { n: 2, mine: true }, "👀": { n: 1 } } },
       { key: "o:119", at: iso(now - 52 * 60e3), kind: "trade", who: A, data: { side: "sell", amount: 289.6, result: 31.95, result_pct: 12.4, all: true }, reactions: { "👏": { n: 3 } } },
       { key: "o:118", at: iso(now - 3.2 * 3600e3), kind: "trade", who: T, data: { side: "buy", amount: 150 }, reactions: {} },
@@ -197,6 +211,7 @@ export const demo = {
       { key: "o:110", at: iso(now - 28 * 3600e3), kind: "trade", who: K, data: { side: "buy", amount: 50 }, reactions: {} },
       { key: "j:p4", at: iso(now - 50 * 3600e3), kind: "joined", who: L, data: {}, reactions: { "👏": { n: 1 } } },
     ];
+    return ROOKIE ? all.filter((x) => !x.who.me) : all;
   },
   async logos(symbols) {
     await wait(80);
