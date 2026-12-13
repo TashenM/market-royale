@@ -3,6 +3,24 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.0.0 (13 December 2026): Season 1
+
+The first official version. Season 1 starts on Monday 14 December 2026.
+
+- **Fresh start.** Everything from the test season is cleared: trades, holdings, results, awards, the group feed and
+  unused invite codes. Player accounts stay.
+- **Season 1:** four stages of three weeks.
+  - Stage 1: 14 Dec to 31 Dec (short weeks around Christmas and New Year's Day)
+  - Stage 2: 4 Jan to 22 Jan
+  - Stage 3: 25 Jan to 12 Feb
+  - Stage 4: 15 Feb to 5 Mar 2027
+- **One host.** Only the host can create invite codes, and no other account can ever become host.
+- **New secret for the 5-minute background job.** It is made inside the database and never leaves it.
+- **Before the season starts,** the home screen counts down to the first market open in your own time, and the
+  ladder says when Stage 1 begins instead of showing an empty chart.
+- The ROOK-PREV preview code is gone.
+- Everyone sees the welcome guide once more on their first visit.
+
 ## 0.14.3 (13 December 2026)
 
 - Sign-in chart is now centred in the header with equal space on both sides on every phone size (it was cropped on

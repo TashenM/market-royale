@@ -91,11 +91,6 @@ export function signIn(root, mode = "in") {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const b = f.querySelector(".btn"); b.disabled = true; b.textContent = "Joining…";
-    // the master preview code: play the first-time experience on sample data
-    if (f.code.value.replace(/[^A-Z0-9]/g, "") === "ROOKPREV") {
-      try { sessionStorage.setItem("mr.preview", "1"); sessionStorage.setItem("mr.previewName", f.name.value.trim() || "Rookie"); } catch { /* ignore */ }
-      history.replaceState(null, "", location.pathname + "#/"); location.reload(); return;
-    }
     try {
       await db.join({ code: f.code.value, name: f.name.value.trim(), email: f.email.value.trim().toLowerCase(), password: f.password.value });
       history.replaceState(null, "", location.pathname + "#/"); location.reload();
@@ -139,13 +134,22 @@ export async function home(root) {
   const top = `<div class="topline">${brand(30, 19)}${avatarBtn(h.me)}</div>`;
 
   if (!st || !a) {
-    const next = (await db.stages()).find((s) => s.status === "upcoming");
-    root.innerHTML = `${top}<section class="arena">
-        <div class="arena-top"><span>${st ? "Race in progress" : "Next race"}</span>${liveBadge(h.clock)}</div>
-        <p class="label">${st ? "You'll join from the next stage" : "Starts soon"}</p>
-        <div class="big" style="font-size:44px">${next ? `Monday ${dateShort(next.starts_on)}` : "Nothing scheduled"}</div>
+    const stages = await db.stages().catch(() => []);
+    const next = stages.find((s) => s.status === "upcoming");
+    const first = next && stages.every((s) => s.status === "upcoming");
+    const opens = next ? (await db.marketDays(next.starts_on, next.ends_on).catch(() => []))[0] : null;
+    const at = opens?.open_at;
+    const localTime = at ? time(at) : "";
+    root.innerHTML = `${top}<section class="arena pre">
+        <div class="arena-top"><span>${st ? "Race in progress" : first ? "Season 1" : "Next stage"}</span>${liveBadge(h.clock)}</div>
+        <p class="label">${st ? "You'll join from the next stage" : first ? "The season starts" : `Stage ${next?.number ?? ""} starts`}</p>
+        <div class="big" style="font-size:40px">${next ? `${new Date(next.starts_on + "T12:00:00").toLocaleDateString([], { weekday: "long" })} ${dateShort(next.starts_on)}` : "Nothing scheduled"}</div>
+        ${at ? `<p class="pre-open">Market opens at ${localTime} your time · <b class="pre-left" data-at="${at}">${left(at)}</b> to go</p>` : ""}
+        ${next && !st ? `<ul class="pre-facts"><li><b>$1,000</b><span>to trade each stage</span></li><li><b>+$100</b><span>at the start of weeks 2 and 3</span></li><li><b>4 stages</b><span>of 3 weeks each</span></li></ul>` : ""}
       </section>`;
     bindAvatar(root, h.me);
+    const el = root.querySelector(".pre-left");
+    if (el) homeTimer = setInterval(() => { el.textContent = left(el.dataset.at); }, 30000);
     return;
   }
 

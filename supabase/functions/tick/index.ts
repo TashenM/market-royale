@@ -5,7 +5,6 @@
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
 import { admin, assets, calendar, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
 
-const TOKEN = Deno.env.get("RUN_TOKEN") ?? "";
 
 function nyParts(d = new Date()) {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -21,7 +20,10 @@ async function meta(key: string): Promise<string | null> {
 const setMeta = (key: string, value: string) => admin.from("mr_meta").upsert({ key, value, updated_at: new Date().toISOString() });
 
 Deno.serve(async (req) => {
-  if (!TOKEN || req.headers.get("x-run-token") !== TOKEN) return new Response("forbidden", { status: 403 });
+  // The secret lives only in Supabase Vault; the database checks it.
+  const token = req.headers.get("x-run-token") ?? "";
+  const { data: ok } = token ? await admin.rpc("mr_check_run_token", { p_token: token }) : { data: false };
+  if (ok !== true) return new Response("forbidden", { status: 403 });
   const log: string[] = [];
   const ny = nyParts();
   try {

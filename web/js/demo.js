@@ -1,3 +1,4 @@
+const PRE = location.search.includes("preseason");
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
 const ROOKIE = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
 const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH", guide: location.search.includes("guide") ? {} : { all: true } };
@@ -117,6 +118,7 @@ export const demo = {
   async signOut() {},
   async home() {
     await wait();
+    if (PRE) return { stage: null, me, week: null, clock: { is_open: false, next_open: "2026-12-14T14:30:00Z" }, account: null, positions: [], queued: [] };
     return {
       stage: { ...stage, week: 2, season }, me,
       week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
@@ -134,6 +136,8 @@ export const demo = {
     return id === "me" ? [{ kind: "day", period: "2026-12-15", amount: 18.4 }, { kind: "day", period: "2026-12-09", amount: 9.1 }, { kind: "swing", period: "2026-12-07", amount: 31.2 }] : [];
   },
   async marketDays(from, to) {
+    if (PRE) return [{ day: "2026-12-14", open_at: "2026-12-14T14:30:00Z", close_at: "2026-12-14T21:00:00Z", early: false },
+      { day: "2027-03-05", open_at: "2027-03-05T14:30:00Z", close_at: "2027-03-05T21:00:00Z", early: false }].filter((d) => d.day >= from && d.day <= to);
     await wait(60);
     const out = [];
     for (let d = new Date(from + "T12:00:00Z"); d <= new Date(to + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
@@ -145,6 +149,7 @@ export const demo = {
     return out;
   },
   async race(stageId, week) {
+    if (PRE) return { week: null, stage: { id: 1, number: 1, status: "upcoming" }, today: "2026-12-13T05:00:00Z", ends_at: "2026-12-31T21:00:00Z", players: [], week_now: null, starts_at: "2026-12-14T14:30:00Z" };
     await wait(200);
     const ps = raceSeries(week);
     const TRO = { me: { day: 2, swing: 1 }, p2: { day: 1, swing: 0 } };
@@ -164,8 +169,9 @@ export const demo = {
       starts_at: week ? "2026-12-14T14:30:00Z" : "2026-12-07T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-25T21:00:00Z",
       players: ps.sort((a, b) => b.now - a.now) };
   },
-  async ladder(stageId) { await wait(); return stageId && stageId !== 1 ? [] : ladderRows(); },
+  async ladder(stageId) { await wait(); if (PRE) return []; return stageId && stageId !== 1 ? [] : ladderRows(); },
   async seasonTable() {
+    if (PRE) return [{ player_id: "me", display_name: me.display_name, color: me.color, points: 0, earnings: 0, stages_won: 0, rank: 1, stage_points: null }, { player_id: "p2", display_name: "Sam", color: "#e0457b", points: 0, earnings: 0, stages_won: 0, rank: 1, stage_points: null }];
     await wait();
     if (MID) {
       const pts = { me: 10 + 7, p2: 7 + 10, p3: 5 + 3, p4: 3 + 5 };
@@ -173,8 +179,9 @@ export const demo = {
     }
     return players.map((p, i) => ({ player_id: p.id, display_name: p.display_name, color: p.color, points: 0, earnings: 0, stages_played: 0, rank: 1, is_me: p.id === "me" }));
   },
-  async stages() { return stages; },
+  async stages() { return PRE ? [1, 2, 3, 4].map((n, i) => ({ id: n, number: n, status: "upcoming", starts_on: ["2026-12-14", "2027-01-04", "2027-01-25", "2027-02-15"][i], ends_on: ["2027-01-01", "2027-01-22", "2027-02-12", "2027-03-05"][i] })) : stages; },
   async weekResults() {
+    if (PRE) return [];
     return [
       { week: 1, player_id: "p3", earnings: 40.2, rank: 1, players: { display_name: "Aisha", color: "#0d8f7a" } },
       { week: 1, player_id: "me", earnings: 31.9, rank: 2, players: { display_name: "Tashen", color: "#2f3beb" } },
@@ -231,6 +238,7 @@ export const demo = {
   async saveProfile(_id, patch) { Object.assign(me, patch); },
   async saveGuide(_id, guide) { me.guide = guide; try { sessionStorage.setItem("mr.previewGuide", JSON.stringify(guide)); } catch { /* ignore */ } },
   async feed() {
+    if (PRE) return [{ at: "2026-12-13T16:18:20Z", key: "j:p2", kind: "join", who: { id: "p2", me: null, name: "Sam", color: "#e0457b" }, data: {} }];
     await wait(200);
     const W = (id, name, color) => ({ id, name, color, me: id === "me" });
     const K = W("p2", "Keegan", "#ff8a3d"), A = W("p3", "Aisha", "#20c997"), L = W("p4", "Liam", "#d14dd6"), T = W("me", "Tashen", "#5b5bff");

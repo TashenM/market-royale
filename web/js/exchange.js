@@ -329,6 +329,13 @@ export async function ladderScreen(root, params = {}) {
   }
   const [race, weeks] = await Promise.all([db.race(stage.id, week), view === "stage" ? db.weekResults(stage.id).catch(() => []) : []]);
   if (!race) { body.innerHTML = `<div class="panel"><div class="empty"><b>No race yet</b>The ladder starts with the first stage.</div></div>`; return; }
+  if (race.stage?.status === "upcoming") {
+    const st0 = stages.find((s) => s.id === race.stage.id);
+    const opens = race.starts_at ? new Date(race.starts_at) : null;
+    body.innerHTML = `<div class="panel"><div class="empty"><b>Stage ${race.stage.number} starts ${opens ? opens.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" }) : (st0?.starts_on ?? "")}</b>The race chart and standings appear once the market opens${opens ? ` at ${opens.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} your time` : ""}.</div></div>${invite(0)}`;
+    body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
+    return;
+  }
   const m = model(race);
   const finished = race.stage.status === "finished" || !m.live;
   const ends = new Date(race.ends_at);

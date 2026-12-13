@@ -3,7 +3,8 @@ import { CONFIG } from "./config.js";
 import { demo } from "./demo.js";
 
 // Preview: the master code plays the first-time experience on sample data. Nothing real is touched.
-export const PREVIEW = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
+// Sample-data preview exists only in local test builds; the live game never uses it.
+export const PREVIEW = (() => { try { if (!CONFIG.demo) { sessionStorage.removeItem("mr.preview"); return false; } return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
 const useDemo = CONFIG.demo || PREVIEW;
 
 let sb = null;
