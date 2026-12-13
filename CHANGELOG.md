@@ -3,6 +3,12 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.12.0 (13 December 2026)
+
+- **Cancelling a waiting order now asks first:** "Cancel this order?" with Keep it or Cancel order.
+- **New tab bar:** a deep indigo dock with a soft gradient edge that sits apart from the page in light and dark mode.
+  The active tab gets a glowing pill and white icon, and taps give a small press effect.
+
 ## 0.11.0 (13 December 2026)
 
 - **Welcome screen, page 1:** three straightforward points on what the game is: trade real US stocks, compete with

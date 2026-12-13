@@ -1242,3 +1242,28 @@ a { color: inherit; }
 .gw.on .gw-card.page2 .cg > :nth-child(2) { animation-delay: .08s; } .gw.on .gw-card.page2 .cg > :nth-child(3) { animation-delay: .16s; }
 .gw.on .gw-card.page2 .cg > :nth-child(4) { animation-delay: .24s; } .gw.on .gw-card.page2 .cg > :nth-child(5) { animation-delay: .32s; }
 @media (prefers-reduced-motion: reduce) { .gw-page { transition: none; } .gw.on .gw-card.page2 .cg > * { animation: none; } }
+
+/* ── 0.12: cancel confirmation ── */
+.confirm { text-align: center; padding: 6px 4px 10px; }
+.confirm .tile { width: 52px; height: 52px; margin: 4px auto 12px; border-radius: 16px; font-size: 15px; }
+.confirm h2 { margin: 0; font-size: 21px; }
+.confirm p { margin: 8px auto 0; max-width: 300px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+
+/* ── 0.12: the tab bar, a dock that sits apart from the page ── */
+.tabs { background: linear-gradient(180deg, #1d2358, #11153d); border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 16px 36px -14px rgba(8, 10, 36, .7), 0 2px 0 rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.09); }
+.tabs::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; padding: 1px;
+  background: linear-gradient(100deg, rgba(138,125,255,.55), rgba(255,255,255,.05) 35%, rgba(255,255,255,.05) 65%, rgba(61,240,176,.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+[data-theme="dark"] .tabs { background: linear-gradient(180deg, #232a66, #161b4a); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tabs { background: linear-gradient(180deg, #232a66, #161b4a); } }
+.tabs a { color: rgba(214, 219, 255, .6); transition: color .2s; -webkit-tap-highlight-color: transparent; }
+.tabs a:active svg { transform: scale(.88); }
+.tabs a svg { transition: transform .15s; }
+.tabs a[aria-current="page"] { color: #fff; }
+.tabs a[aria-current="page"]::before { top: 7px; width: 54px; height: 30px; border-radius: 11px;
+  background: linear-gradient(135deg, #6a5cff, #9b5cff); box-shadow: 0 6px 16px -4px rgba(106, 92, 255, .8), inset 0 1px 0 rgba(255,255,255,.25);
+  animation: tabpop .35s cubic-bezier(.3, 1.5, .5, 1); }
+.tabs a[aria-current="page"] span { font-weight: 800; }
+@keyframes tabpop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tabs a[aria-current="page"]::before { animation: none; } }

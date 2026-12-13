@@ -280,10 +280,21 @@ export async function home(root) {
   });
 
   bindAvatar(root, h.me);
-  root.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = async () => {
-    b.disabled = true;
-    try { await db.cancel(Number(b.dataset.cancel)); toast("Order cancelled"); home(root); }
-    catch (e) { toast(e.message); b.disabled = false; }
+  root.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => {
+    const o = h.queued.find((x) => String(x.id) === b.dataset.cancel); if (!o) return;
+    const what = o.side === "buy" ? `your buy of ${money(o.amount)} of ${o.symbol}`
+      : `your sale of ${o.sell_all ? "all your" : o.qty ? shares(o.qty) + " shares of" : money(o.amount) + " of"} ${o.symbol}`;
+    sheet((el, close) => {
+      el.innerHTML = `<div class="grab"></div><div class="confirm">${tile(o.symbol)}
+        <h2>Cancel this order?</h2><p>This cancels ${esc(what)}, which is waiting for the market to open.</p></div>
+        <div class="deck-actions"><button class="btn alt" data-keep>Keep it</button><button class="btn danger" data-go>Cancel order</button></div>`;
+      el.querySelector("[data-keep]").onclick = close;
+      el.querySelector("[data-go]").onclick = async (ev) => {
+        ev.currentTarget.disabled = true;
+        try { await db.cancel(o.id); close(); toast("Order cancelled"); home(root); }
+        catch (e) { toast(e.message); ev.currentTarget.disabled = false; }
+      };
+    });
   });
 }
 
