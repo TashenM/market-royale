@@ -3,6 +3,11 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.14.3 (13 December 2026)
+
+- Sign-in chart is now centred in the header with equal space on both sides on every phone size (it was cropped on
+  the left and stopped short on the right).
+
 ## 0.14.2 (13 December 2026)
 
 - Sign-in line now reads "Trade US stocks and compete against your friends."

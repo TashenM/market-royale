@@ -1320,3 +1320,6 @@ a { color: inherit; }
   .signin form .field { margin-top: 12px; }
   .signin form .field:first-child { margin-top: 0; }
 }
+/* 0.14.3: chart keeps its proportions and sits centred at the bottom of the header */
+.signin .hero-chart, .signin .hero-chart { flex: none; width: calc(100% + 44px); height: auto; min-height: 0; max-height: none; margin: auto -22px 0; padding-bottom: 36px; aspect-ratio: auto; }
+@media (max-height: 720px) { .signin .hero-chart { width: calc(78% + 44px); margin: auto auto 0; padding-bottom: 34px; } }

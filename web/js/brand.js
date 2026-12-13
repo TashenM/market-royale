@@ -15,14 +15,14 @@ export function brand(markSize = 32, wordHeight = 22, cls = "") {
 
 /* Decorative rising candle chart for the sign-in header. Fixed shape so it looks the same every visit. */
 export function heroChartSVG() {
-  const n = 18, w = 11, step = 19.4, base = 168, top = 46;
+  const n = 18, w = 11, step = (360 - 2 * 14 - 11) / 17, base = 168, top = 46;
   let seed = 7, y = 150, out = "", closes = [];
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1), target = 150 - (150 - top) * Math.pow(t, 1.25);
     const o = y, c = i === n - 1 ? top : Math.max(top, target + (rnd() - 0.55) * 22);
     const hi = Math.min(o, c) - 4 - rnd() * 9, lo = Math.max(o, c) + 4 + rnd() * 9;
-    const x = 6 + i * step, last = i === n - 1, up = c <= o;
+    const x = 14 + i * step, last = i === n - 1, up = c <= o;
     const cls = last ? "hc-gold" : up ? "hc-up" : "hc-down";
     const bh = Math.max(3, Math.abs(c - o));
     out += `<g class="hc ${cls}" style="--i:${i}"><line x1="${x + w / 2}" x2="${x + w / 2}" y1="${hi.toFixed(1)}" y2="${Math.min(lo, base).toFixed(1)}"/><rect x="${x}" y="${Math.min(o, c).toFixed(1)}" width="${w}" height="${bh.toFixed(1)}" rx="2"/></g>`;
@@ -31,7 +31,7 @@ export function heroChartSVG() {
   const [lx, ly, lhi] = closes[n - 1];
   const area = `M${closes[0][0]},${base} ` + closes.map(([x, c]) => `L${x},${c.toFixed(1)}`).join(" ") + ` L${lx},${base} Z`;
   const crown = `M${lx - 9},${(lhi - 4).toFixed(1)} l0,-11 l4.5,5 l4.5,-8 l4.5,8 l4.5,-5 l0,11 Z`;
-  return `<svg class="hero-chart" viewBox="0 0 360 ${base}" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+  return `<svg class="hero-chart" viewBox="0 0 360 ${base}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
 <defs><linearGradient id="hcA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9b5cff" stop-opacity=".38"/><stop offset="1" stop-color="#5b5bff" stop-opacity="0"/></linearGradient></defs>
 <path class="hc-area" d="${area}" fill="url(#hcA)"/>
 <line class="hc-level" x1="0" x2="360" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}"/>
