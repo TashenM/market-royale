@@ -1267,3 +1267,15 @@ a { color: inherit; }
 .tabs a[aria-current="page"] span { font-weight: 800; }
 @keyframes tabpop { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tabs a[aria-current="page"]::before { animation: none; } }
+
+/* ── 0.14: brand (crown-candles mark, Sora wordmark) ── */
+.mr-brand { display: inline-flex; align-items: center; gap: 9px; }
+.mr-mark { flex: none; display: block; filter: drop-shadow(0 6px 12px rgba(91, 91, 255, .35)); }
+.mr-word { display: block; overflow: visible; }
+.mr-w1 { fill: var(--ink); } .mr-w2 { fill: var(--brand); }
+[data-theme="dark"] .mr-w2 { fill: #a99cff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mr-w2 { fill: #a99cff; } }
+.bar h1 .mr-brand { vertical-align: middle; }
+.signin .mark { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; font-size: 0; line-height: 1; margin: 54px 0 0; }
+.signin .mark .mr-w1 { fill: #fff; } .signin .mark .mr-w2 { fill: #a99cff; }
+.signin .hero-mark { border-radius: 18px; filter: drop-shadow(0 14px 30px rgba(120, 100, 255, .55)); }

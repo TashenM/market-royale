@@ -1,5 +1,6 @@
 // Screens.
 import { db } from "./data.js";
+import { brand, markSVG, wordmarkSVG } from "./brand.js";
 import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
 import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
@@ -50,7 +51,7 @@ const medalClass = (r) => (r === 1 ? "m-1" : r === 2 ? "m-2" : r === 3 ? "m-3" :
 
 /* ───────────────────────── sign in / join ───────────────────────── */
 export function signIn(root, mode = "in") {
-  const head = `<div class="hero"><span class="crown" aria-hidden="true"></span><h1 class="mark">Market<span>Royale</span></h1>${mode === "in" ? `<p class="lede">A private stock race between friends. Real prices, play money.</p>` : `<p class="lede">Enter the invite code you were sent, then set up your player.</p>`}</div>`;
+  const head = `<div class="hero"><h1 class="mark">${markSVG(72, "hero-mark")}${wordmarkSVG(34)}</h1>${mode === "in" ? `<p class="lede">A private stock race between friends. Real prices, play money.</p>` : `<p class="lede">Enter the invite code you were sent, then set up your player.</p>`}</div>`;
   if (mode === "in") {
     root.innerHTML = `<div class="signin">${head}
       <form novalidate>
@@ -131,11 +132,11 @@ function left(ts) {
 
 export async function home(root) {
   clearInterval(homeTimer);
-  if (!state.home) root.innerHTML = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span></div><div class="arena skeleton" style="height:430px"></div>`;
+  if (!state.home) root.innerHTML = `<div class="topline">${brand(30, 19)}</div><div class="arena skeleton" style="height:430px"></div>`;
   const [h, ladder, roster] = await Promise.all([refreshHome(), db.ladder().catch(() => []), db.players().catch(() => [])]);
   const tickerOf = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
   const st = h.stage, a = h.account, wk = h.week;
-  const top = `<div class="topline"><span class="wordmark">Market <i>Royale</i></span>${avatarBtn(h.me)}</div>`;
+  const top = `<div class="topline">${brand(30, 19)}${avatarBtn(h.me)}</div>`;
 
   if (!st || !a) {
     const next = (await db.stages()).find((s) => s.status === "upcoming");

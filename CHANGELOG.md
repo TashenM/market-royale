@@ -3,6 +3,14 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.14.0 (13 December 2026)
+
+- **New logo:** three rising candlesticks on the violet gradient; the tall gold middle candle and the gold tips of
+  all three wicks form a crown.
+- **New wordmark:** "Market Royale" in Sora Bold, with Royale in violet, drawn as vector shapes so it stays sharp.
+- Used in the home header, the sign-in screen, the error screen, the app icons (including the phone-safe version)
+  and the browser tab.
+
 ## 0.13.0 (13 December 2026): security
 
 - **Invite-only enforced on the server.** Only accounts created through an invite get a player profile. Every
