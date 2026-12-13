@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0xy7HBWUlALAtUWg3lVYp7RSfqFBL4iUpbfG6c7KxMs='; connect-src 'self' https://bnmyjjpryfjyfvebtfje.supabase.co; img-src 'self' data: blob: https://static2.finnhub.io; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Market Royale</title>
   <meta name="description" content="A private stock race between friends.">
@@ -15,12 +17,12 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=0.12.0">
+  <link rel="stylesheet" href="css/app.css?v=0.13.0">
 </head>
 <body>
   <div id="app"></div>
   <noscript>Market Royale needs JavaScript turned on.</noscript>
   <script src="vendor/supabase.js"></script>
-  <script type="module" src="js/app.js?v=0.12.0"></script>
+  <script type="module" src="js/app.js?v=0.13.0"></script>
 </body>
 </html>

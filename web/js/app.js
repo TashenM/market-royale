@@ -5,6 +5,7 @@ import { icon, theme, startLogos } from "./ui.js";
 import { state, signIn, home, trade, stock, activity } from "./views.js";
 import { ladderScreen } from "./exchange.js";
 import { runGuide } from "./guide.js";
+import { esc } from "./fmt.js";
 import { PREVIEW } from "./data.js";
 
 const root = document.getElementById("app");
@@ -37,7 +38,7 @@ async function render() {
     catch (e) {
       console.error(e);
       root.querySelector("main").innerHTML = `<header class="bar"><h1>Market Royale</h1></header>
-        <div class="section"><div class="empty"><b>This screen didn't load</b>${e.message || "Check your connection and try again."}</div>
+        <div class="section"><div class="empty"><b>This screen didn't load</b>${esc(e.message || "Check your connection and try again.")}</div>
         <button class="btn" onclick="location.reload()" style="width:100%;margin-top:12px">Try again</button></div>`;
     }
     return;

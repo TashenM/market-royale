@@ -22,6 +22,13 @@ Deno.serve(async (req) => {
   const { data: auth } = await admin.auth.getUser(jwt);
   const user = auth?.user;
   if (!user) return reply({ error: "Please sign in again." }, 401);
+  // players only, and a light limit so one player can't use up the shared price allowance
+  const [{ data: player }, { data: hits }] = await Promise.all([
+    admin.from("players").select("id").eq("id", user.id).maybeSingle(),
+    admin.rpc("mr_api_hit", { p_player: user.id }),
+  ]);
+  if (!player) return reply({ error: "This game is invite only." }, 403);
+  if ((hits ?? 0) > 60) return reply({ error: "That's a lot of requests at once. Wait a minute and try again." }, 429);
 
   let body: any = {};
   try { body = await req.json(); } catch { return reply({ error: "Bad request." }, 400); }
@@ -132,11 +139,11 @@ async function join(req: Request) {
     .or(`claimed_at.is.null,claimed_at.lt.${stale}`).select("code").maybeSingle();
   if (!claimed) return reply({ error: "That invite code isn't valid or has already been used." }, 400);
 
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: name } });
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { invited: true }, user_metadata: { display_name: name } });
   if (error || !data.user) {
     await admin.from("invites").update({ claimed_at: null }).eq("code", code);
     const taken = /already|registered|exists/i.test(error?.message ?? "");
-    return reply({ error: taken ? "That email already has an account. Sign in instead." : (error?.message ?? "Couldn't create the account.") }, 400);
+    return reply({ error: taken ? "That email already has an account. Sign in instead." : "Couldn't create the account. Try again." }, 400);
   }
   await admin.from("invites").update({ used_by: data.user.id, used_at: new Date().toISOString() }).eq("code", code);
   return reply({ ok: true });

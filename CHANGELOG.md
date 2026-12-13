@@ -3,6 +3,17 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.13.0 (13 December 2026): security
+
+- **Invite-only enforced on the server.** Only accounts created through an invite get a player profile. Every
+  leaderboard, the feed, the player list, prices and the trading API now require a real player, not just any sign-in.
+- **Nothing is readable without signing in** (the stage leaderboard was).
+- **Limits on what players can edit:** colour must be a plain colour code, names 1 to 20 characters, guide progress
+  capped in size, reactions only on real feed items.
+- **Website security policy:** the browser only runs the app's own code and only talks to the game's server.
+- **Light rate limit** on the trading API (60 requests a minute per player).
+- Supabase advisor fixes (function search paths, an exposed trigger function) and one error message now escaped.
+
 ## 0.12.0 (13 December 2026)
 
 - **Cancelling a waiting order now asks first:** "Cancel this order?" with Keep it or Cancel order.

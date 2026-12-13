@@ -1,5 +1,6 @@
 # Notes for the next update
 
-(empty: everything went out in 0.12.0)
+(empty: security fixes went out in 0.13.0)
 
-Later: security review (see ROADMAP.md). Risk controls parked until real usage is observed.
+User actions: turn off public sign-ups in Supabase; optionally rotate the run token.
+Later: risk controls parked until real usage is observed. Backups (weekly export) optional.
