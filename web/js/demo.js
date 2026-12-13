@@ -1,4 +1,5 @@
 const PRE = location.search.includes("preseason");
+const EARLY = location.search.includes("early");   // stage open, before its first trading minute
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
 const ROOKIE = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
 const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH", guide: location.search.includes("guide") ? {} : { all: true } };
@@ -149,6 +150,10 @@ export const demo = {
     return out;
   },
   async race(stageId, week) {
+    if (EARLY) return { week: week ?? null, week_now: 1, stage: { id: 1, number: 1, status: "active" }, today: "2026-12-13T05:00:00Z",
+      starts_at: "2026-12-14T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-31T21:00:00Z",
+      players: [{ id: "me", me: true, now: 0, name: me.display_name, prev: null, color: me.color, weeks: null, series: [], ticker: me.ticker, trophies: { day: 0, swing: 0 }, today_pct: null },
+                { id: "p2", me: null, now: 0, name: "Sam", prev: null, color: "#e0457b", weeks: null, series: [], ticker: "KEEG", trophies: { day: 0, swing: 0 }, today_pct: null }] };
     if (PRE) return { week: null, stage: { id: 1, number: 1, status: "upcoming" }, today: "2026-12-13T05:00:00Z", ends_at: "2026-12-31T21:00:00Z", players: [], week_now: null, starts_at: "2026-12-14T14:30:00Z" };
     await wait(200);
     const ps = raceSeries(week);

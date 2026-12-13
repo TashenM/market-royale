@@ -3,6 +3,11 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.0.1 (13 December 2026)
+
+- **Stage 1 opens early:** Sunday 13 December at 20:00 South Africa time. Everyone gets their $1,000 then and can
+  place orders that wait and buy at Monday's opening price. Weeks, top-ups and results still run from Monday.
+
 ## 1.0.0 (13 December 2026): Season 1
 
 The first official version. Season 1 starts on Monday 14 December 2026.
