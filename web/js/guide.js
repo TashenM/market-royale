@@ -114,14 +114,35 @@ function welcome(m) {
         <span class="rc t2"><span class="rc-name">Platinum</span><i class="rc-chip"></i><b>2<small>nd</small></b></span>
         <span class="rc t1"><span class="rc-name">Black</span><i class="rc-chip"></i><i class="rc-holo"></i><b>1<small>st</small></b></span>
       </div>
-      <h1 id="gw-t">Welcome to the market, rookie</h1>
-      <ul class="gw-beats">
-        <li style="--i:0"><span class="gw-ic">$</span><div><b>$1,000 to start</b>Buy and sell real US stocks at real prices, using play money.</div></li>
-        <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Play against your friends</b>The most profit wins each week and each stage. Stage results earn points for the season.</div></li>
-        <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Learn as you go</b>Trading here works the same way it does in the real market.</div></li>
-      </ul>
-      <button class="btn block gw-go">Show me around</button>
-      <button class="gw-skip" type="button">Skip the tour</button>
+      <div class="gw-pages">
+        <section class="gw-page p1" aria-label="Welcome">
+          <h1 id="gw-t">Welcome to the market, rookie</h1>
+          <ul class="gw-beats">
+            <li style="--i:0"><span class="gw-ic">$</span><div><b>Trade real US stocks</b>Buy and sell shares in any US company at real market prices, with game money.</div></li>
+            <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Compete with your friends</b>Everyone starts each stage with the same $1,000. The biggest profit tops the leaderboard.</div></li>
+            <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Win weeks, stages and the season</b>Every week and every stage has a winner, and stage results earn points toward the season title.</div></li>
+          </ul>
+          <button class="btn block gw-go" data-next>Next</button>
+        </section>
+        <section class="gw-page p2" aria-label="How the competition works" aria-hidden="true">
+          <h1 class="gw-h2">How the competition works</h1>
+          <div class="cg" aria-hidden="true">
+            <div class="cg-season"><span class="crown"></span><b>Season</b><span>4 stages. Most points wins.</span></div>
+            <div class="cg-stages">${[1, 2, 3, 4].map((n) => `<span class="${n === 1 ? "on" : ""}">Stage ${n}</span>`).join("")}</div>
+            <svg class="cg-fan" viewBox="0 0 300 26" preserveAspectRatio="none"><path d="M38 0 C38 14, 50 14, 50 26 M38 0 C38 14, 150 12, 150 26 M38 0 C38 14, 250 12, 250 26"/></svg>
+            <div class="cg-weeks"><span><i>Week 1</i><b class="dn">−$80</b></span><span><i>Week 2</i><b class="up">+$125</b></span><span><i>Week 3</i><b class="up">+$40</b></span></div>
+            <div class="cg-sum"><span class="cg-plus">Added together</span><span class="cg-total"><i>Stage total</i><b>+$85</b></span><span class="cg-arrow">→</span><span class="cg-pts"><i>1st place</i><b>+10 pts</b></span></div>
+          </div>
+          <ul class="cg-rules">
+            <li><b>Week</b>Your profit from Monday to Friday. Top-ups don't count, losses do.</li>
+            <li><b>Stage</b>Your 3 weeks added together. Everyone resets to $1,000 when a new stage starts.</li>
+            <li><b>Season</b>Each stage pays points by place: 10, 7, 5, 3, 1. Most points after 4 stages wins.</li>
+          </ul>
+          <button class="btn block gw-go" data-tour>Show me around</button>
+          <button class="gw-skip" type="button">Skip the tour</button>
+        </section>
+      </div>
+      <div class="gw-dots" aria-hidden="true"><i class="on"></i><i></i></div>
     </div>`;
     document.body.append(el);
     document.body.style.overflow = "hidden";
@@ -131,9 +152,17 @@ function welcome(m) {
       el.classList.remove("on"); el.classList.add("off");
       setTimeout(() => { el.remove(); document.body.style.overflow = ""; resolve(go); }, 320);
     };
-    el.querySelector(".gw-go").onclick = () => finish(true);
+    const card = el.querySelector(".gw-card");
+    el.querySelector("[data-next]").onclick = () => {
+      card.classList.add("page2");
+      el.querySelector(".p1").setAttribute("aria-hidden", "true"); el.querySelector(".p2").removeAttribute("aria-hidden");
+      el.querySelectorAll(".gw-dots i").forEach((d, k) => d.classList.toggle("on", k === 1));
+      card.scrollTop = 0; navigator.vibrate?.(6);
+      el.querySelector("[data-tour]").focus({ preventScroll: true });
+    };
+    el.querySelector("[data-tour]").onclick = () => finish(true);
     el.querySelector(".gw-skip").onclick = () => finish(false);
-    el.querySelector(".gw-go").focus({ preventScroll: true });
+    el.querySelector("[data-next]").focus({ preventScroll: true });
   });
 }
 

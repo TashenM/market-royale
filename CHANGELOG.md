@@ -3,6 +3,19 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.11.0 (13 December 2026)
+
+- **Welcome screen, page 1:** three straightforward points on what the game is: trade real US stocks, compete with
+  your friends, win weeks, stages and the season.
+- **Welcome screen, page 2: How the competition works.** A graphic from season to stages to weeks, showing three weekly
+  results adding up to a stage total and the points it earns, with one line each on week, stage and season scoring.
+- **Stage leaderboard:** each player's Week 1, Week 2 and Week 3 results side by side (the current week marked live),
+  with the stage total larger.
+- **Season leaderboard redesigned:** a countdown of days left, a 4-stage track with each stage's winner, the points
+  for each place, and a title race showing points by stage, a projection of where the current stage would leave
+  everyone, each player's places so far, and who is out of reach of the title.
+- Scoring unchanged: weekly results (losses included) add up to the stage total; stage places earn 10/7/5/3/1 points.
+
 ## 0.10.0 (13 December 2026)
 
 - **Trading calendar.** The game now follows the official US market calendar, updated daily: holidays and early closes.

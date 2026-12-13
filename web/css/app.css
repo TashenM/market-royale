@@ -1141,3 +1141,104 @@ a { color: inherit; }
 .info-list { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 12px; }
 .info-list li { font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
 .info-list b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 1px; }
+
+/* ── 0.11: stage rows with weekly results ── */
+.wl-weeks { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: -2px; }
+.wk { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.wk i { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+.wk b { margin-top: 1px; font-size: 13.5px; font-weight: 850; font-variation-settings: "wdth" 82; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk.next { background: transparent; border: 1px dashed var(--line-2, var(--line)); }
+.wk.next b { font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+.wk.cur { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 55%, transparent); }
+.wk-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gain); animation: livepulse 1.8s infinite; }
+.wl.lead .wk { background: rgba(255,255,255,.08); } .wl.lead .wk i { color: var(--arena-ink-2); }
+.wl.lead .wk b.up { color: var(--arena-gain); } .wl.lead .wk b.down { color: var(--arena-loss); }
+.wl.lead .wk.next { background: transparent; border-color: rgba(255,255,255,.2); } .wl.lead .wk.next b { color: var(--arena-ink-2); }
+.stagev .wl-val b { font-size: 22px; } .stagev .wl.lead .wl-val b { font-size: 25px; }
+.stagev .wl-val::before { content: "Stage total"; display: block; font-size: 11px; font-weight: 700; color: var(--ink-3); margin-bottom: 1px; }
+.stagev .wl.lead .wl-val::before { color: var(--arena-ink-2); }
+.wl-ribbon { right: auto; left: 16px; }
+
+/* ── 0.11: season leaderboard ── */
+.sz-cd { text-align: right; }
+.sz-cd b { display: block; font-size: 40px; line-height: .95; font-weight: 900; font-variation-settings: "wdth" 70; color: #fff; font-variant-numeric: tabular-nums; }
+.sz-cd span { display: block; margin-top: 3px; font-size: 12px; font-weight: 750; color: var(--arena-ink-2); }
+.stages2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.st2 b { display: block; margin-top: 8px; font-size: 13px; font-weight: 800; color: var(--arena-ink); }
+.st2 > span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--arena-ink-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st2-bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.st2-bar i { display: block; height: 100%; border-radius: inherit; background: var(--sc); }
+.st2.active .st2-bar i { box-shadow: 0 0 12px var(--sc); }
+.st2.active b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--arena-gain); vertical-align: 2px; animation: livepulse 1.8s infinite; }
+.st2.upcoming { opacity: .62; }
+.sz-end { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.4; color: var(--arena-ink-2); }
+.pts-key { display: flex; gap: 6px; margin: 12px 14px 0; }
+.pts-key span { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 7px 0; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.pts-key i { font-style: normal; font-size: 11.5px; font-weight: 750; color: var(--ink-3); }
+.pts-key b { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pts-key span:first-child b { color: #d89a12; }
+.sxboard { padding: 4px 0 6px; }
+.sx-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 4px; font-size: 12.5px; font-weight: 750; color: var(--ink-3); }
+.sx-head span:first-child { font-size: 15px; font-weight: 850; color: var(--ink); }
+.sx-head span:last-child { display: inline-flex; align-items: center; gap: 6px; }
+.proj-key { width: 14px; height: 8px; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, transparent 2px 4px); opacity: .8; }
+.sx { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr) 64px; gap: 10px; align-items: center; padding: 13px 14px;
+  animation: rowin .5s calc(var(--i) * 70ms + 150ms) var(--ease) both; }
+.sx + .sx { border-top: 1px solid var(--line); }
+.sx.me { background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.sx.lead { background: linear-gradient(100deg, rgba(246,195,78,.14), transparent 65%); }
+.sx-bar { position: relative; display: flex; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.sx-bar i { height: 100%; background: var(--sc); transform-origin: left; animation: grow .8s .3s var(--ease) both; }
+.sx-bar i + i { box-shadow: inset 2px 0 0 var(--surface); }
+.sx-bar i.proj { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pc) 80%, transparent) 0 3px, transparent 3px 6px); }
+.sx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.pc { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 750; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; }
+.pc b { font-weight: 900; color: var(--ink); }
+.pc.done { background: color-mix(in srgb, var(--sc) 16%, transparent); }
+.pc.done b { color: color-mix(in srgb, var(--sc) 75%, var(--ink)); }
+.pc.now { border: 1px dashed color-mix(in srgb, var(--sc) 70%, transparent); background: transparent; }
+.pc.next { background: transparent; border: 1px dashed var(--line); color: var(--ink-3); }
+.sx-val { text-align: right; }
+.sx-val b { display: block; font-size: 28px; line-height: 1; font-weight: 900; font-variation-settings: "wdth" 72; font-variant-numeric: tabular-nums; }
+.sx-val span { font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+.sx-val .out { display: block; margin-top: 4px; font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--loss); }
+.st2 > span .tk { display: inline-block; padding: 0 5px; font-size: 11px; line-height: 1.5; border-radius: 5px; vertical-align: 0; }
+.st2 > span { display: flex; align-items: center; }
+
+/* ── 0.11: welcome page 2, how the competition works ── */
+.gw-pages { display: grid; overflow: hidden; }
+.gw-page { grid-area: 1 / 1; transition: transform .45s cubic-bezier(.3, .8, .3, 1), opacity .35s; }
+.gw-page.p2 { transform: translateX(105%); opacity: 0; pointer-events: none; }
+.gw-card.page2 .p1 { transform: translateX(-105%); opacity: 0; pointer-events: none; }
+.gw-card.page2 .p2 { transform: none; opacity: 1; pointer-events: auto; }
+.gw-card.page2 .gw-cards, .gw-card.page2 .gw-chart { opacity: .25; transition: opacity .4s; }
+.gw-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.gw-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.25); transition: width .25s, background .25s; }
+.gw-dots i.on { width: 20px; background: #fff; }
+.gw-h2 { margin: 4px 0 0; font-size: 26px; line-height: 1.05; font-weight: 900; font-variation-settings: "wdth" 108; color: #fff; }
+.cg { margin-top: 14px; padding: 12px; border-radius: 18px; background: rgba(255,255,255,.06); }
+.cg-season { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: linear-gradient(90deg, rgba(255,210,86,.22), rgba(255,210,86,.06)); border: 1px solid rgba(255,210,86,.4); }
+.cg-season .crown { position: static; width: 18px; height: 12px; background: #ffd256; clip-path: polygon(0 100%, 0 25%, 25% 60%, 50% 0, 75% 60%, 100% 25%, 100% 100%); }
+.cg-season b { font-size: 15px; color: #fff; } .cg-season span:last-child { margin-left: auto; font-size: 12px; font-weight: 700; color: #ffe39a; }
+.cg-stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.cg-stages span { padding: 7px 0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 800; color: var(--arena-ink-2); background: rgba(255,255,255,.06); }
+.cg-stages span.on { color: #fff; background: #6a5cff; box-shadow: 0 0 14px rgba(106,92,255,.7); }
+.cg-fan { display: block; width: 100%; height: 22px; }
+.cg-fan path { fill: none; stroke: rgba(138,125,255,.8); stroke-width: 1.6; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.cg-weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cg-weeks span, .cg-total, .cg-pts { display: flex; flex-direction: column; align-items: center; padding: 7px 0; border-radius: 10px; background: rgba(255,255,255,.08); }
+.cg i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--arena-ink-2); }
+.cg b { font-size: 15px; font-weight: 900; font-variation-settings: "wdth" 82; color: #fff; font-variant-numeric: tabular-nums; }
+.cg b.up { color: var(--arena-gain); } .cg b.dn { color: var(--arena-loss); }
+.cg-sum { display: grid; grid-template-columns: 1fr 1.1fr auto 1.1fr; gap: 6px; align-items: center; margin-top: 8px; }
+.cg-plus { font-size: 11.5px; font-weight: 750; color: var(--arena-ink-2); text-align: center; line-height: 1.2; }
+.cg-total { background: rgba(61,240,176,.14); border: 1px solid rgba(61,240,176,.4); } .cg-total b { color: var(--arena-gain); }
+.cg-arrow { color: var(--arena-ink-2); font-weight: 900; }
+.cg-pts { background: rgba(255,210,86,.16); border: 1px solid rgba(255,210,86,.45); } .cg-pts b { color: #ffd256; }
+.cg-rules { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; }
+.cg-rules li { font-size: 13.5px; line-height: 1.4; color: var(--arena-ink-2); }
+.cg-rules b { display: block; font-size: 14.5px; color: #fff; margin-bottom: 1px; }
+.gw.on .gw-card.page2 .cg > * { animation: rowin .45s var(--ease) both; }
+.gw.on .gw-card.page2 .cg > :nth-child(2) { animation-delay: .08s; } .gw.on .gw-card.page2 .cg > :nth-child(3) { animation-delay: .16s; }
+.gw.on .gw-card.page2 .cg > :nth-child(4) { animation-delay: .24s; } .gw.on .gw-card.page2 .cg > :nth-child(5) { animation-delay: .32s; }
+@media (prefers-reduced-motion: reduce) { .gw-page { transition: none; } .gw.on .gw-card.page2 .cg > * { animation: none; } }

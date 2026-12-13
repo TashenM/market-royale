@@ -50,9 +50,11 @@ const PX = { AAPL: [340.68, 336.1], NVDA: [124.73, 126.4], TSLA: [342.1, 333.8],
 
 const stage = { id: 1, season_id: 1, number: 1, starts_on: "2026-12-07", ends_on: "2026-12-25", starting_cash: 1000, weekly_topup: 100, points_weight: 1, status: "active" };
 const season = { id: 1, number: 0, name: "Test season", starts_on: "2026-12-07", ends_on: "2027-02-26", status: "active" };
+const MID = location.search.includes("midseason");
 const stages = [stage, ...[2, 3, 4].map((n) => ({ ...stage, id: n, number: n, status: "upcoming",
   starts_on: ["", "", "2026-12-28", "2027-01-18", "2027-02-08"][n], ends_on: ["", "", "2027-01-15", "2027-02-05", "2027-02-26"][n] }))]
-  .map((s) => ({ ...s, seasons: season }));
+  .map((s) => ({ ...s, seasons: season }))
+  .map((s) => MID ? { ...s, status: s.number <= 2 ? "finished" : s.number === 3 ? "active" : "upcoming" } : s);
 
 const positions = [
   { symbol: "NVDA", qty: 2.405, cost: 300 },
@@ -154,13 +156,21 @@ export const demo = {
       p.prev = before ? before[1] : 0;
       p.today_pct = +(((p.now - p.prev) / 1100) * 100).toFixed(2);
     });
-    return { now: new Date(RACE_CUT).toISOString(), stage: { id: 1, number: 1, status: "active" }, week,
+    if (!week) ps.forEach((p) => {   // weekly results that add up to the stage total
+      const end1 = p.series.filter(([t]) => t < "2026-12-12").at(-1)?.[1] ?? 0;
+      p.weeks = [+end1.toFixed(2), +(p.now - end1).toFixed(2), null];
+    });
+    return { now: new Date(RACE_CUT).toISOString(), week_now: 2, stage: { id: 1, number: 1, status: "active" }, week,
       starts_at: week ? "2026-12-14T14:30:00Z" : "2026-12-07T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-25T21:00:00Z",
       players: ps.sort((a, b) => b.now - a.now) };
   },
   async ladder(stageId) { await wait(); return stageId && stageId !== 1 ? [] : ladderRows(); },
   async seasonTable() {
     await wait();
+    if (MID) {
+      const pts = { me: 10 + 7, p2: 7 + 10, p3: 5 + 3, p4: 3 + 5 };
+      return players.map((p) => ({ player_id: p.id, display_name: p.display_name, color: p.color, points: pts[p.id], earnings: 0, stages_played: 2, rank: 1, is_me: p.id === "me" }));
+    }
     return players.map((p, i) => ({ player_id: p.id, display_name: p.display_name, color: p.color, points: 0, earnings: 0, stages_played: 0, rank: 1, is_me: p.id === "me" }));
   },
   async stages() { return stages; },
@@ -172,7 +182,11 @@ export const demo = {
       { week: 1, player_id: "p4", earnings: -12.0, rank: 4, players: { display_name: "Liam", color: "#8a3fd1" } },
     ];
   },
-  async stageResults() { return []; },
+  async stageResults() {
+    if (!MID) return [];
+    const r = (stage_id, player_id, rank, points) => ({ stage_id, player_id, rank, points });
+    return [r(1, "me", 1, 10), r(1, "p2", 2, 7), r(1, "p3", 3, 5), r(1, "p4", 4, 3), r(2, "p2", 1, 10), r(2, "me", 2, 7), r(2, "p4", 3, 5), r(2, "p3", 4, 3)];
+  },
   async search(q) {
     await wait(120);
     const s = q.trim().toUpperCase();

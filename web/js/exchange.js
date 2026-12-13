@@ -78,7 +78,7 @@ function model(race) {
   if (leader) leader.streak = streak;
   const mover = [...players].filter((p) => p.today_pct != null).sort((a, b) => Math.abs(b.today_pct) - Math.abs(a.today_pct))[0];
   if (mover && Math.abs(mover.today_pct) >= 0.5 && players.length > 1) mover.mover = true;
-  return { start, days, live, nowX, players, ranked: byNow, overtakes, dayLeaders };
+  return { start, days, live, nowX, players, ranked: byNow, overtakes, dayLeaders, weekNow: race.week_now };
 }
 
 /* ── the race chart ── */
@@ -262,7 +262,15 @@ function trophies(p) {
   const label = [d ? `${d} Day trader of the day` : "", s ? `${s} Swing trader of the week` : ""].filter(Boolean).join(", ");
   return `<span class="wl-tro" title="${label}" aria-label="${label}">${TROPHY}${d + s}</span>`;
 }
-function board(m, open) {
+// Week 1, 2 and 3 results side by side; they add up to the stage total shown larger on the right.
+function weekParts(weeks, weekNow) {
+  return `<div class="wl-weeks" aria-label="Weekly results">${weeks.map((v, i) => {
+    const n = i + 1, state = v == null ? "next" : n === weekNow ? "cur" : "done";
+    return `<span class="wk ${state}"><i>Week ${n}${state === "cur" ? `<em class="wk-dot" aria-label="in progress"></em>` : ""}</i>
+      <b class="${v == null ? "" : tone(v)}">${v == null ? "Not started" : signed(v)}</b></span>`;
+  }).join("")}</div>`;
+}
+function board(m, open, stageView) {
   return m.ranked.map((p, i) => {
     const ahead = m.ranked[i - 1], next = m.ranked[i + 1], lead = p.rank === 1 && m.ranked.length > 1;
     const move = p.move > 0 ? `<span class="xmove up">▲${p.move}</span>` : p.move < 0 ? `<span class="xmove down">▼${-p.move}</span>` : "";
@@ -276,6 +284,7 @@ function board(m, open) {
         <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b></div></div>
       ${candles(p)}
       <div class="wl-val"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>${day}</div>
+      ${stageView && p.weeks ? weekParts(p.weeks, m.weekNow) : ""}
       ${tags.length ? `<div class="wl-tags">${tags.map((t) => `<span>${t}</span>`).join("")}</div>` : ""}
     </div>`;
   }).join("");
@@ -344,7 +353,7 @@ export async function ladderScreen(root, params = {}) {
       <div class="race-wrap"><div class="race-read" aria-live="polite"></div><div class="race-chart"></div></div>
       <p class="exh-hint">Drag across the chart to replay ${view === "week" ? "the week" : "the stage"}</p>
     </section>
-    <section class="xboard wlist">${board(m, state.home?.clock?.is_open)}</section>
+    <section class="xboard wlist ${view === "stage" ? "stagev" : ""}">${board(m, state.home?.clock?.is_open, view === "stage")}</section>
     ${invite(m.players.length)}`;
 
   drawRace(body.querySelector(".race-chart"), m, { winners });
@@ -361,44 +370,105 @@ export async function ladderScreen(root, params = {}) {
   ro.observe(body.querySelector(".race-chart"));
 }
 
+const PTS = [10, 7, 5, 3, 1];
+const ptsFor = (rank, weight = 1) => PTS[Math.min(rank, 5) - 1] * Number(weight || 1);
+const ordinalOf = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+const addDay = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
 async function seasonView(body, stages, invite) {
-  const [table, results, roster] = await Promise.all([db.seasonTable(), db.stageResults().catch(() => []), db.players().catch(() => [])]);
+  const last = stages.at(-1);
+  const [table, results, roster, live, closeDays] = await Promise.all([
+    db.seasonTable(), db.stageResults().catch(() => []), db.players().catch(() => []), db.ladder().catch(() => []),
+    last ? db.marketDays(addDay(last.ends_on, -6), last.ends_on).catch(() => []) : [],
+  ]);
   const season = stages[0]?.seasons;
   const tk = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
+  const active = stages.find((s) => s.status === "active");
+  const remaining = stages.filter((s) => s.status !== "finished");
   const todayNY = ny(Date.now()).date;
-  const anyDone = results.length > 0;
-  const maxPts = Math.max(10, ...results.map((r) => Number(r.points)));
-  const leader = anyDone ? table[0] : null;
+  // the season ends at the close of the last stage's last trading day
+  const endsAt = closeDays.length ? new Date(closeDays.at(-1).close_at)
+    : last ? new Date(`${last.ends_on}T21:00:00Z`) : null;
 
-  const track = stages.map((s) => {
-    const p = s.status === "finished" ? 100 : s.status === "active"
-      ? Math.min(100, Math.max(5, (bizDays(s.starts_on, todayNY) / Math.max(1, bizDays(s.starts_on, s.ends_on) + 1)) * 100)) : 0;
-    const win = results.find((r) => r.stage_id === s.id && r.rank === 1);
-    const wp = win && table.find((t) => t.player_id === win.player_id);
-    return `<div class="st ${s.status}"><div class="st-bar"><i style="width:${p}%"></i></div>
-      <b>Stage ${s.number}</b><span>${wp ? `<b class="tk" style="--pc:${esc(wp.color)}">${esc(tk(wp.player_id))}</b> won` : s.status === "active" ? "Racing now" : dateShort(s.starts_on)}</span></div>`;
+  // "if the current stage ended now": live stage ranking turned into points
+  const liveRank = [...live].sort((a, b) => Number(b.earnings) - Number(a.earnings));
+  const projected = new Map(liveRank.map((r, i) => [r.player_id, active ? ptsFor(i + 1, active.points_weight) : 0]));
+  const stillToPlay = remaining.reduce((t, s) => t + ptsFor(1, s.points_weight), 0);   // the most a player can still win
+  const rows = table.map((r) => ({ ...r, points: Number(r.points), proj: projected.get(r.player_id) ?? 0 }))
+    .sort((a, b) => b.points - a.points || b.proj - a.proj || Number(b.earnings) - Number(a.earnings));
+  const top = rows[0]?.points ?? 0;
+  const anyDone = results.length > 0;
+  const scale = Math.max(10, ...rows.map((r) => r.points + r.proj));
+  const STAGE_TONE = ["#8a7dff", "#20c997", "#f0b232", "#e15fd0"];
+
+  const track = stages.map((s, i) => {
+    const n = bizDays(s.starts_on, s.ends_on) + 1;
+    const p = s.status === "finished" ? 100 : s.status === "active" ? Math.min(100, Math.max(4, (bizDays(s.starts_on, todayNY) / n) * 100)) : 0;
+    const win = results.find((r) => r.stage_id === s.id && Number(r.rank) === 1);
+    const wp = win && rows.find((t) => t.player_id === win.player_id);
+    const sub = wp ? `<b class="tk" style="--pc:${esc(wp.color)}">${esc(tk(wp.player_id))}</b>&nbsp;won`
+      : s.status === "active" ? "Racing now" : `Starts ${dateShort(s.starts_on)}`;
+    return `<div class="st2 ${s.status}" style="--sc:${STAGE_TONE[i % 4]}"><div class="st2-bar"><i style="width:${p}%"></i></div>
+      <b>Stage ${s.number}</b><span>${sub}</span></div>`;
   }).join("");
 
+  const placeChips = (r) => stages.map((s, i) => {
+    const x = results.find((z) => z.stage_id === s.id && z.player_id === r.player_id);
+    if (x) return `<span class="pc done" style="--sc:${STAGE_TONE[i % 4]}">S${s.number} ${ordinalOf(Number(x.rank))}<b>+${Number(x.points)}</b></span>`;
+    if (s.status === "active") return `<span class="pc now" style="--sc:${STAGE_TONE[i % 4]}">S${s.number} now<b>+${r.proj}</b></span>`;
+    return `<span class="pc next">S${s.number}</span>`;
+  }).join("");
+
+  const board = rows.map((r, i) => {
+    const rank = i + 1, maxPossible = r.points + stillToPlay;
+    const inIt = maxPossible >= top;
+    const segs = stages.map((s, k) => {
+      const x = results.find((z) => z.stage_id === s.id && z.player_id === r.player_id);
+      return x ? `<i style="width:${Number(x.points) / scale * 100}%;--sc:${STAGE_TONE[k % 4]}"></i>` : "";
+    }).join("");
+    return `<div class="sx ${r.is_me ? "me" : ""} ${rank === 1 && anyDone ? "lead" : ""}" style="--pc:${esc(r.color)};--i:${i}">
+      ${anyDone ? rankCard(rank, "sm") : `<span class="rc plain sm">${rank}</span>`}
+      <div class="sx-id"><div class="wl-line"><span class="xtick">${esc(tk(r.player_id))}</span><span class="xname">${r.is_me ? "You" : esc(r.display_name)}</span></div>
+        <div class="sx-bar" aria-hidden="true">${segs}${r.proj ? `<i class="proj" style="width:${r.proj / scale * 100}%"></i>` : ""}</div>
+        <div class="sx-chips">${placeChips(r)}</div></div>
+      <div class="sx-val"><b>${r.points}</b><span>points</span>${!inIt ? `<em class="out">Out of reach</em>` : ""}</div>
+    </div>`;
+  }).join("");
+
+  const champ = anyDone ? rows[0] : null;
   body.innerHTML = `
-    <section class="exhero season">
-      <div class="exh-top"><div><h2>${esc(season?.name ?? "Season")}</h2><span>${season ? `${dateShort(season.starts_on)} to ${dateShort(season.ends_on)}` : ""}</span></div></div>
-      <div class="champ ${leader ? "" : "empty"}">
-        ${leader ? `<span class="champ-badge" style="--pc:${esc(leader.color)}">${esc(tk(leader.player_id))}</span>
-          <div><span class="champ-l">Season leader</span><b>${esc(leader.display_name)}</b></div>
-          <div class="champ-pts"><b>${Number(leader.points)}</b><span>points</span></div>`
-        : `<div class="champ-seat" aria-hidden="true"></div><div><span class="champ-l">Season leader</span><b>Seat open</b><span class="champ-s">The first stage result fills it</span></div>`}
+    <section class="exhero season2">
+      <div class="exh-top">
+        <div><h2>${esc(season?.name ?? "Season")}</h2><span>${season ? `${dateShort(season.starts_on)} to ${dateShort(season.ends_on)}` : ""}</span></div>
+        ${endsAt ? `<div class="sz-cd"><b data-days>–</b><span data-days-l>days left</span></div>` : ""}
       </div>
-      <div class="stages">${track}</div>
+      <div class="champ ${champ ? "" : "empty"}">
+        ${champ ? `<span class="champ-badge" style="--pc:${esc(champ.color)}">${esc(tk(champ.player_id))}</span>
+          <div><span class="champ-l">Season leader</span><b>${champ.is_me ? "You" : esc(champ.display_name)}</b></div>
+          <div class="champ-pts"><b>${champ.points}</b><span>points</span></div>`
+        : `<div class="champ-seat" aria-hidden="true"></div><div><span class="champ-l">Season leader</span><b>To be decided</b><span class="champ-s">The first stage result decides it</span></div>`}
+      </div>
+      <div class="stages2">${track}</div>
+      ${endsAt ? `<p class="sz-end">The season ends ${endsAt.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })} at ${endsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. ${stillToPlay} points still to play for.</p>` : ""}
     </section>
-    <section class="xboard index">
-      <div class="ix-head"><span>Player</span><span class="ix-cols">${stages.map((s) => `<i>S${s.number}</i>`).join("")}</span><span>Points</span></div>
-      ${table.map((r, i) => `<div class="xrow ix r${anyDone ? r.rank : 0} ${r.is_me ? "me" : ""}" style="--pc:${esc(r.color)};--i:${i}">
-        ${rankCard(anyDone ? Number(r.rank) : 0, "sm")}
-        <div class="xid"><div class="xline"><span class="xtick">${esc(tk(r.player_id))}</span></div><div class="xsub">${r.is_me ? "You" : esc(r.display_name)}</div></div>
-        <span class="ix-cols">${stages.map((s) => { const x = results.find((z) => z.stage_id === s.id && z.player_id === r.player_id); const v = x ? Number(x.points) : 0;
-          return `<i title="Stage ${s.number}"><em style="height:${x ? Math.max(8, v / maxPts * 100) : 0}%"></em>${x ? `<small>${v}</small>` : ""}</i>`; }).join("")}</span>
-        <div class="xval"><b>${Number(r.points)}</b></div></div>`).join("")}
+    <div class="pts-key" aria-label="Points for each stage finish">${PTS.map((p, i) => `<span><i>${ordinalOf(i + 1)}${i === 4 ? "+" : ""}</i><b>${p}</b></span>`).join("")}</div>
+    <section class="xboard sxboard">
+      <div class="sx-head"><span>Title race</span>${active ? `<span><i class="proj-key"></i>If Stage ${active.number} ended now</span>` : ""}</div>
+      ${board}
     </section>
     ${invite(table.length)}`;
   body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
+
+  if (endsAt) {
+    const d = body.querySelector("[data-days]"), l = body.querySelector("[data-days-l]");
+    const tickDays = () => {
+      if (!document.body.contains(d)) return clearTimers();
+      const ms = endsAt - Date.now();
+      if (ms <= 0) { d.textContent = "Ended"; l.textContent = ""; return; }
+      const days = Math.floor(ms / 86400e3), hrs = Math.floor((ms % 86400e3) / 3600e3);
+      d.textContent = days >= 2 ? days : days === 1 ? `1d ${hrs}h` : `${hrs}h`;
+      l.textContent = days >= 2 ? "days left" : "left";
+    };
+    tickDays(); timers.push(setInterval(tickDays, 60000));
+  }
 }
