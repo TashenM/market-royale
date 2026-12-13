@@ -3,7 +3,7 @@
 //  - fills orders that waited for the open, at the opening price
 //  - refreshes prices of everything held, and takes official closing prices after 4 pm New York
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
-import { admin, assets, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
+import { admin, assets, calendar, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
 
 const TOKEN = Deno.env.get("RUN_TOKEN") ?? "";
 
@@ -41,6 +41,17 @@ Deno.serve(async (req) => {
       log.push(`assets ${rows.length}`);
     }
 
+    // 2b. trading calendar (holidays, early closes), once a day, about 5 months ahead
+    if ((await meta("calendar_synced")) !== ny.date) {
+      const from = new Date(Date.now() - 40 * 86400e3).toISOString().slice(0, 10);
+      const to = new Date(Date.now() + 150 * 86400e3).toISOString().slice(0, 10);
+      const days = await calendar(from, to);
+      const { data: n, error } = await admin.rpc("mr_set_market_days", { p_days: days.map((d) => ({ date: d.date, open: d.open, close: d.close })) });
+      if (error) throw new Error("calendar: " + error.message);
+      await setMeta("calendar_synced", ny.date);
+      log.push(`calendar ${n}`);
+    }
+
     // symbols that matter: held or waiting
     const [{ data: held }, { data: waiting }] = await Promise.all([
       admin.from("positions").select("symbol"),
@@ -66,9 +77,10 @@ Deno.serve(async (req) => {
         }
         log.push(`filled at open ${Object.keys(opens).length} symbols`);
       }
-      // 4. live-ish prices for everything held
-      if (symbols.length) {
-        const snap = await snapshots(symbols);
+      // 4. prices for everything held or waiting, plus the Trade tab's popular list (every 5 minutes)
+      {
+        const POPULAR_LIST = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "KO", "DIS", "SPY", "QQQ"];
+        const snap = await snapshots([...new Set([...symbols, ...POPULAR_LIST])]);
         const rows = Object.entries(snap).map(([symbol, s]) => ({
           symbol,
           last: s.best?.latestTrade?.p ?? null,

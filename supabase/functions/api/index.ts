@@ -37,6 +37,10 @@ Deno.serve(async (req) => {
         ]);
         if (!asset.data) return reply({ error: "That stock is not available." }, 404);
         if (!asset.data.logo_checked) asset.data.logo = await saveLogo(symbol);
+        if (q && q.c > 0) {   // keep list prices fresh for stocks people look at
+          const at = new Date((q.t || Date.now() / 1000) * 1000).toISOString();
+          await admin.from("prices").upsert({ symbol, last: q.c, last_at: at, prev_close: q.pc || null, source: "quote", updated_at: new Date().toISOString() });
+        }
         return reply({ ...asset.data, quote: q && q.c > 0 ? q : null });
       }
       case "bars":

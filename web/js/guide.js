@@ -24,44 +24,44 @@ export async function replayGuide() {
 /* ── the tours ── */
 function opensLine() {
   const c = state.home?.clock;
-  if (c?.is_open) return "The market is open right now, and your rivals are already trading.";
-  return `The market opens ${whenOpens(c?.next_open)}. Your rivals are already watching.`;
+  if (c?.is_open) return "The market is open now.";
+  return `The market opens ${whenOpens(c?.next_open)}.`;
 }
 const TOURS = {
   home: () => [
-    { sel: ".arena .big", title: "Your score", text: "What you've made from your trades. Top-ups never count. Only smart moves do." },
-    { sel: ".weekbar", title: "Every week is a new race", text: "Monday to Friday. Win the week, then do it all again." },
-    { sel: "[data-rankcard] .radar", title: "Your rival radar", text: "Exactly what it takes to climb, and who's coming for your spot." },
-    { sel: '.tabs a[href="#/trade"]', title: "Make your first move", text: "Find a company you know and buy any amount, even $5." },
-    { title: "The bell is waiting", text: opensLine(), done: "Let's go" },
+    { sel: ".arena .big", title: "Your earnings", text: "How much you've made or lost from trading. Weekly top-ups aren't counted." },
+    { sel: ".weekstrip", title: "This week", text: "Each week runs Monday to Friday. Market holidays and early closes are marked here." },
+    { sel: "[data-rankcard] .radar", title: "Where you stand", text: "How much you need to move up a rank, and how close the player behind you is." },
+    { sel: '.tabs a[href="#/trade"]', title: "Trade", text: "Search for a stock and buy it here." },
+    { title: "You're ready", text: opensLine(), done: "Done" },
   ],
   ladder: () => [
-    { sel: ".race-chart", title: "The race, live", text: "Everyone's earnings as they happen. Drag across to replay every overtake." },
-    { sel: ".xboard .wl, .xboard .xrow", title: "Chase the black card", text: "1st holds the black card. Platinum for 2nd, gold for 3rd." },
-    { sel: ".screen > .seg", title: "Three races in one", text: "Win weeks and stages to earn points. Most points takes the season." },
+    { sel: ".race-chart", title: "The race", text: "Everyone's earnings over the week. Drag across the chart to see any moment." },
+    { sel: ".xboard .wl, .xboard .xrow", title: "Rankings", text: "1st place holds the black card, 2nd platinum and 3rd gold. Trophies show awards won." },
+    { sel: ".screen > .seg", title: "Week, stage and season", text: "Switch between this week, the whole stage and the season standings." },
   ],
   trade: () => [
-    { sel: ".search", title: "13,000 stocks. Your pick.", text: "Search any US company by name or ticker." },
-    { sel: ".results .row", title: "Tap for a closer look", text: "Price, chart and today's move, all live." },
+    { sel: ".search", title: "Search", text: "Find any US stock by company name or ticker." },
+    { sel: ".results .row", title: "Stock details", text: "Tap a stock to see its price and chart." },
   ],
   stock: () => [
-    { sel: ".screen .chart", title: "Read the story", text: "How the price has moved. Up and to the right is the dream." },
-    { sel: '[data-act="buy"]', title: "Spotted a winner?", text: "Tap Buy. You choose the dollars, we handle the shares." },
+    { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
+    { sel: '[data-act="buy"]', title: "Buy", text: "Tap Buy to choose how much to spend." },
   ],
   deck: () => [
-    { sel: ".deck .amount", title: "Name your amount", text: "Anything from $1. You get a slice of a share, so pricey stocks are fair game." },
-    { sel: ".deck .gauge", title: "Your power meter", text: "How much of your cash goes in. Gold means you're all in." },
-    { sel: ".deck .protect-row", title: "Your safety net", text: "Optional. Set an automatic sell to cap a loss or lock in a win." },
-    { sel: ".deck .go", title: "Slide to send it", text: "Slide all the way to trade. If the market's closed, it fills at the open.", done: "Got it" },
+    { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },
+    { sel: ".deck .gauge", title: "Your cash", text: "Shows how much of your cash this uses." },
+    { sel: ".deck .protect-row", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
+    { sel: ".deck .go", title: "Confirm", text: "Slide all the way across to place the order. If the market is closed, it goes through when the market opens.", done: "Done" },
   ],
   protect: () => [
-    { sel: ".rail", title: "Drag your lines", text: "Red sells if the price drops this far. Green cashes out when it climbs here." },
-    { sel: ".exitcards", title: "Know the stakes", text: "See roughly what you'd lose or lock in before you commit. This is how pros trade.", done: "Got it" },
+    { sel: ".rail", title: "Set your levels", text: "Drag the red marker for your stop-loss and the green marker for your take-profit." },
+    { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
   ],
   activity: () => [
-    { sel: ".screen > .seg", title: "The trading floor", text: "Every move your rivals make: the amount and the result, never the stock." },
-    { sel: ".fi .reacts", title: "Hype it or roast it", text: "React to any trade. 🔥 for a big win, 💀 for a brutal one." },
-    { sel: '[data-tab="mine"]', title: "Your trading diary", text: "Every trade you make, kept forever. Your best teacher.", done: "Got it" },
+    { sel: ".screen > .seg", title: "Group", text: "Trades from everyone in the game. You see the amount and the result, not the stock." },
+    { sel: ".fi .reacts", title: "Reactions", text: "Tap + to react to a trade." },
+    { sel: '[data-tab="mine"]', title: "Mine", text: "Your own trade history.", done: "Done" },
   ],
 };
 
@@ -100,7 +100,6 @@ async function tour(key) {
 /* ── the welcome ── */
 function welcome(m) {
   return new Promise((resolve) => {
-    const name = esc(m.display_name || "rookie");
     const el = document.createElement("div");
     el.className = "gw";
     el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "gw-t");
@@ -115,15 +114,14 @@ function welcome(m) {
         <span class="rc t2"><span class="rc-name">Platinum</span><i class="rc-chip"></i><b>2<small>nd</small></b></span>
         <span class="rc t1"><span class="rc-name">Black</span><i class="rc-chip"></i><i class="rc-holo"></i><b>1<small>st</small></b></span>
       </div>
-      <p class="gw-hi">${name}, you're in.</p>
       <h1 id="gw-t">Welcome to the market, rookie</h1>
       <ul class="gw-beats">
-        <li style="--i:0"><span class="gw-ic">$</span><div><b>$1,000 to play with</b>Real US stocks at real prices. The money's pretend, the market isn't.</div></li>
-        <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Out-trade your friends</b>Biggest profit wins the week, the stage and the season.</div></li>
-        <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Learn how trading works</b>Every move here is real-world practice. Keep the skills forever.</div></li>
+        <li style="--i:0"><span class="gw-ic">$</span><div><b>$1,000 to start</b>Buy and sell real US stocks at real prices, using play money.</div></li>
+        <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Play against your friends</b>The most profit wins each week and each stage. Stage results earn points for the season.</div></li>
+        <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Learn as you go</b>Trading here works the same way it does in the real market.</div></li>
       </ul>
       <button class="btn block gw-go">Show me around</button>
-      <button class="gw-skip" type="button">I'll explore on my own</button>
+      <button class="gw-skip" type="button">Skip the tour</button>
     </div>`;
     document.body.append(el);
     document.body.style.overflow = "hidden";

@@ -54,6 +54,8 @@ export const db = useDemo ? demo : {
 
   home: async () => must(await sb.rpc("my_home")),
   race: async (stageId, week) => must(await sb.rpc("race", { p_stage: stageId ?? null, p_week: week ?? null })),
+  awards: async (playerId) => must(await sb.from("awards").select("kind,period,amount,stage_id").eq("player_id", playerId)),
+  marketDays: async (from, to) => must(await sb.from("market_days").select("day,open_at,close_at,early").gte("day", from).lte("day", to).order("day")),
   players: async () => must(await sb.from("players").select("id,display_name,color,ticker")),
   ladder: async (stageId) => must(await sb.rpc("stage_ladder", { p_stage: stageId ?? null })),
   seasonTable: async (seasonId) => must(await sb.rpc("season_table", { p_season: seasonId ?? null })),

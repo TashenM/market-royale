@@ -7,6 +7,7 @@ import { icon, toast, sheet, chart, countUp, burst, slider, symColor, theme } fr
 
 export const state = { home: null, user: null, counted: false, scope: "week" };
 const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "SPY", "QQQ", "KO", "DIS"];
+export const TROPHY = `<svg class="tro" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v1h3v2.2a3.6 3.6 0 0 1-3.3 3.6A5.2 5.2 0 0 1 13 13.6V16h3v2.2H8V16h3v-2.4a5.2 5.2 0 0 1-3.7-3.8A3.6 3.6 0 0 1 4 6.2V4h3V3zm10 3v2.3c.9-.2 1.5-1 1.5-1.9V6H17zM7 6H5.5v.4c0 .9.6 1.7 1.5 1.9V6zM6.5 19.5h11V21h-11z"/></svg>`;
 const SWATCHES = ["#5b5bff", "#ff5f82", "#20c997", "#f2b632", "#8a4dff", "#1fa2ff", "#ff8a3d", "#d14dd6"];
 
 const tile = (s) => `<span class="tile" data-sym="${esc(s)}" style="--c:${symColor(s)}" aria-hidden="true">${esc(s.slice(0, 4))}</span>`;
@@ -23,6 +24,25 @@ function liveBadge(clock) {
     ? `<span class="live open"><i></i>Open until ${time(clock.next_close)}</span>`
     : `<span class="live"><i></i>Opens ${whenOpens(clock.next_open).replace(/^at /, "")}</span>`;
 }
+
+/* How current prices are: one sheet, opened from the (i) buttons next to prices. */
+const INFO_BTN = `<button class="info-btn" type="button" data-priceinfo aria-label="How current are these prices?"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg></button>`;
+export function priceInfo() {
+  sheet((el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>About prices</h2>
+      <ul class="info-list">
+        <li><b>On a stock's page</b>The price is live when you open the page.</li>
+        <li><b>In lists and your portfolio</b>Prices update every 5 minutes and can be up to 15 minutes behind.</li>
+        <li><b>Charts</b>Charts run about 15 minutes behind.</li>
+        <li><b>When you buy or sell</b>Your order goes through at the live price at that moment. If the market is closed, it goes through at the opening price.</li>
+        <li><b>Stop-loss and take-profit</b>Checked every 5 minutes while the market is open, using the live price.</li>
+        <li><b>Outside market hours</b>Prices show the last trade of the day.</li>
+      </ul>
+      <button class="btn block">Done</button>`;
+    el.querySelector(".btn").onclick = close;
+  });
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-priceinfo]")) { e.preventDefault(); e.stopPropagation(); priceInfo(); } }, true);
 
 const avatarBtn = (me) => `<button class="avatar-btn" aria-label="Your profile">${avatar(me)}</button>`;
 function bindAvatar(root, me) { root.querySelector(".avatar-btn")?.addEventListener("click", () => profileSheet(me)); }
@@ -84,7 +104,22 @@ export function signIn(root, mode = "in") {
 
 /* ───────────────────────── home ───────────────────────── */
 let homeTimer;
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+const nyToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const addDays = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+function nyMonday() { const t = nyToday(), w = new Date(t + "T12:00:00Z").getUTCDay(); return addDays(t, -((w + 6) % 7)); }
+/** Seven cells, Monday to Sunday. With no calendar yet, weekdays are assumed open. */
+function weekCells(days) {
+  const mon = nyMonday(), today = nyToday();
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => {
+    const date = addDays(mon, i), weekend = i > 4;
+    const md = days?.find((d) => d.day === date);
+    const holiday = !weekend && days && !md, early = md?.early;
+    const cls = [weekend ? "wkend" : holiday ? "holiday" : "trade", date < today ? "past" : date === today ? "now" : "next", early ? "early" : ""].join(" ");
+    const note = holiday ? "Closed" : early ? new Date(md.close_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : "";
+    const label = `${name} ${Number(date.slice(8))}${holiday ? ", market holiday" : weekend ? ", no trading" : early ? `, closes early at ${note}` : ""}`;
+    return `<span class="${cls}" aria-label="${label}"><b>${name}</b><i>${Number(date.slice(8))}</i>${note ? `<em>${note}</em>` : ""}</span>`;
+  }).join("");
+}
 
 /** "3d 07h", "7h 12m", "12m" until a time. */
 function left(ts) {
@@ -93,10 +128,6 @@ function left(ts) {
   return d ? `${d}d ${String(h).padStart(2, "0")}h` : h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
 /** Day of the trading week in New York, 0 = Monday … 4 = Friday (weekends count as Friday). */
-function nyWeekday() {
-  const d = new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" });
-  return Math.min(4, Math.max(0, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(d)));
-}
 
 export async function home(root) {
   clearInterval(homeTimer);
@@ -121,7 +152,6 @@ export async function home(root) {
   const today = h.positions.reduce((s, p) => s + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
   const invested = h.positions.reduce((s, p) => s + Number(p.value), 0);
   const total = invested + Number(a.cash) + Number(a.reserved || 0);
-  const wd = nyWeekday();
 
   // ticker of what you hold
   let tick = h.positions.map((p) => {
@@ -135,6 +165,10 @@ export async function home(root) {
   if (Number(a.cash) + Number(a.reserved || 0) > 0.5) parts.push({ k: "Cash", v: Number(a.cash) + Number(a.reserved || 0), c: "var(--ink-3)" });
 
   const topup = wk?.next_topup;
+  const unrealized = h.positions.reduce((t, p) => t + Number(p.value) - Number(p.cost), 0);
+  const realized = Number(a.earnings) - unrealized;
+  root.classList.toggle("mkt-open", !!h.clock?.is_open);
+  root.classList.toggle("mkt-closed", !h.clock?.is_open);
   root.innerHTML = `${top}
     <section class="arena">
       <div class="arena-top">
@@ -149,10 +183,12 @@ export async function home(root) {
         <div><span>Cash</span><b>${money(a.cash)}</b>${topup ? `<em class="hint">+${money(topup.amount).replace(".00", "")} ${new Date(topup.at).toLocaleDateString([], { weekday: "short" })}</em>` : ""}</div>
         <div><span data-ranklabel>Rank</span><b data-rank>–</b></div>
       </div>
-      <div class="weekbar" aria-label="Trading days this week">
-        ${DAYS.map((d, i) => `<span class="${i < wd ? "done" : i === wd ? "now" : ""}">${d}</span>`).join("")}
-        <em data-left></em>
+      <div class="pl-split" aria-label="Where your stage earnings come from">
+        <div><span>Realized</span><b class="${tone(realized)}">${signed(realized)}</b><small>From stocks you've sold</small></div>
+        <div><span>Unrealized</span><b class="${tone(unrealized)}">${signed(unrealized)}</b><small>On stocks you still hold</small></div>
       </div>
+      <div class="weekstrip" data-week aria-label="This week's trading days">${weekCells(null)}</div>
+      <p class="weeknote" data-left></p>
     </section>
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
     <div data-rankcard></div>
@@ -164,7 +200,7 @@ export async function home(root) {
         <button class="btn small danger" data-cancel="${o.id}">Cancel</button></div></li>`).join("")}</ul></section>` : ""}
 
     <section class="panel">
-      <div class="panel-h"><h2>Your money</h2><span class="num">${money(total)}</span></div>
+      <div class="panel-h"><h2>Your money ${INFO_BTN}</h2><span class="num">${money(total)}</span></div>
       ${parts.length ? `<div class="alloc">${parts.map((p) => `<i style="--w:${(p.v / total) * 100}%;--c:${p.c}" title="${esc(p.k)}"></i>`).join("")}</div>
         <div class="legend">${parts.slice(0, 6).map((p) => `<span style="--c:${p.c}">${esc(p.k)} ${Math.round((p.v / total) * 100)}%</span>`).join("")}</div>` : ""}
       ${h.positions.length ? `<ul class="rows" style="margin-top:8px">${h.positions.map((p) => {
@@ -213,7 +249,7 @@ export async function home(root) {
     const lines = [];
     if (i === 0) {
       lines.push(`<div class="rr-row"><span class="rr-ic gold" aria-hidden="true"><span class="crown"></span></span><div class="rr-t">You hold <b>1st</b> ${scopeWord}. ${tk(below)} is <b>${money(down)}</b> behind you.
-        <div class="rr-meter"><i class="lead" style="width:${near(down)}%"></i></div>${close ? `<div class="rr-warn">Close call. One bad trade could cost you the lead.</div>` : ""}</div></div>`);
+        <div class="rr-meter"><i class="lead" style="width:${near(down)}%"></i></div>${close ? `<div class="rr-warn">Your lead is small.</div>` : ""}</div></div>`);
     } else {
       lines.push(`<div class="rr-row"><span class="rr-ic up" aria-hidden="true">▲</span><div class="rr-t">Gain <b>${money(up)}</b> to pass ${tk(above)} and take <b>${ordinal(i)}</b>
         <div class="rr-meter"><i class="up" style="width:${near(up)}%"></i></div></div></div>`);
@@ -224,7 +260,16 @@ export async function home(root) {
       <div class="rr-hd"><b>${title}</b><span>${ordinal(i + 1)} of ${ranked.length}</span></div>${lines.join("")}</a>`;
   };
   const leftEl = root.querySelector("[data-left]");
-  const tickLeft = () => { leftEl.textContent = `Closes in ${left(wk.ends_at)}`; };
+  const tickLeft = () => {
+    leftEl.textContent = new Date(wk.ends_at) > Date.now()
+      ? `Week ${wk.n} closes in ${left(wk.ends_at)}, ${new Date(wk.ends_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+      : `Week ${wk.n} is closed. Trading opens ${whenOpens(h.clock?.next_open)}.`;
+  };
+  // the week, Monday to Sunday, from the official trading calendar
+  const mon = nyMonday();
+  db.marketDays(mon, addDays(mon, 6)).then((days) => {
+    const el = root.querySelector("[data-week]"); if (el) el.innerHTML = weekCells(days);
+  }).catch(() => {});
   tickLeft(); homeTimer = setInterval(() => { if (!document.body.contains(leftEl)) return clearInterval(homeTimer); tickLeft(); }, 30000);
 
   draw(!state.counted); state.counted = true;
@@ -248,7 +293,7 @@ export async function trade(root) {
     <div class="search">${icon.search}<input type="search" placeholder="Search a company or ticker" aria-label="Search stocks" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
     <div class="results"></div>`;
   const input = root.querySelector("input"), out = root.querySelector(".results");
-  const list = (items, title) => `<section class="panel"><div class="panel-h"><h2>${title}</h2></div><ul class="rows">${items.map((a) => `
+  const list = (items, title) => `<section class="panel"><div class="panel-h"><h2>${title} ${INFO_BTN}</h2></div><ul class="rows">${items.map((a) => `
     <li><a class="row" href="#/stock/${esc(a.symbol)}">${tile(a.symbol)}
       <div class="min"><div class="t1">${esc(a.symbol)}</div><div class="t2">${esc(a.name)}</div></div>
       <div data-px="${esc(a.symbol)}"></div></a></li>`).join("")}</ul></section>`;
@@ -257,6 +302,7 @@ export async function trade(root) {
       const px = await db.prices(symbols);
       for (const p of px) {
         const el = out.querySelector(`[data-px="${p.symbol}"]`); if (!el || !p.last) continue;
+        if (Date.now() - new Date(p.updated_at) > 4 * 86400e3) continue;   // too old to show; the stock's page has the live price
         const ch = p.prev_close ? ((p.last - p.prev_close) / p.prev_close) * 100 : null;
         el.innerHTML = `<div class="r1">${money(p.last)}</div>${ch != null ? `<div class="r2"><span class="chip ${tone(ch)}">${pct(ch)}</span></div>` : ""}`;
       }
@@ -307,7 +353,7 @@ export async function stock(root, { symbol }) {
   const showPrice = (p, label) => {
     const base = qt?.pc, d = p - base, dp = base ? (d / base) * 100 : 0;
     head.innerHTML = `<div class="who">${tile(symbol)}<div class="name">${esc(q.name)}<br><span style="color:var(--ink-3);font-size:13px">${esc(q.exchange ?? "")}</span></div></div>
-      <div class="px">${money(p)}</div>
+      <div class="px">${money(p)}${INFO_BTN}</div>
       <div class="chg ${tone(d)}">${signed(d)} (${pct(dp)}) <span>${label}</span></div>`;
   };
   showPrice(price, "today");
@@ -472,7 +518,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
     el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
       <div class="deck-head">${tile(symbol)}
         <div class="min"><h2>${esc(symbol)}</h2><p class="sub">${esc(name ?? "")}</p></div>
-        <div class="deck-px"><b class="num">${money(price)}</b><span class="${tone(dayMove)}"><i class="live-dot ${open ? "on" : ""}"></i>${dayMove != null ? pct(dayMove) : ""} today</span></div>
+        <div class="deck-px"><b class="num">${INFO_BTN}${money(price)}</b><span class="${tone(dayMove)}"><i class="live-dot ${open ? "on" : ""}"></i>${dayMove != null ? pct(dayMove) : ""} today</span></div>
       </div>
       ${pos ? `<div class="sides" role="tablist" data-nodrag><span class="thumb"></span><button data-side="buy" role="tab">Buy</button><button data-side="sell" role="tab">Sell</button></div>` : ""}
       <div class="stage">
@@ -620,7 +666,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
             ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
           </div>
           <p class="done-note">${res.exits?.error ? `The buy went through, but the protection didn't: ${esc(res.exits.error)} You can add it from the stock page.`
-            : filled ? (side === "buy" ? (ex ? "It's in your portfolio, protected." : "It's in your portfolio now.") : "The cash is back in your account.")
+            : filled ? (side === "buy" ? (ex ? "Added to your portfolio, with your stop-loss and take-profit set." : "Added to your portfolio.") : "The money is back in your cash.")
             : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
           <button class="btn block">Done</button>`;
         if (filled) { burst(el.querySelector(".ticket")); navigator.vibrate?.([12, 40, 18]); }
@@ -700,6 +746,14 @@ function feedItem(e) {
   } else if (e.kind === "week_win") {
     cls = "win";
     body = `<p>${who} won week ${e.data.week}</p><div class="fi-meta"><span class="chip up">${signed(e.data.earnings)}</span><span>Stage ${e.data.stage}, ${ago(e.at)}</span></div>`;
+  } else if (e.kind === "award") {
+    const d = e.data, day = d.award === "day";
+    const title = day ? "Day trader of the day" : "Swing trader of the week";
+    const when = day ? new Date(d.period + "T12:00:00Z").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+      : `week of ${new Date(d.period + "T12:00:00Z").toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" })}`;
+    cls = "award";
+    body = `<p>${e.who.me ? "<b>You're</b>" : `${who} is`} <span class="aw-t">${title}</span></p>
+      <div class="fi-meta"><span class="chip up">${signed(d.amount)} on one trade</span><span>${when}</span></div>`;
   } else if (e.kind === "stage_win") {
     cls = "win big";
     body = `<p>${who} won Stage ${e.data.stage}</p><div class="fi-meta"><span class="chip up">${signed(e.data.earnings)}</span><span>+${Number(e.data.points)} points, ${ago(e.at)}</span></div>`;
@@ -717,7 +771,7 @@ function feedItem(e) {
 async function groupFeed(host) {
   let items;
   try { items = await db.feed(); } catch (e) { host.innerHTML = `<div class="panel"><div class="empty"><b>The feed didn't load</b>${esc(e.message)}</div></div>`; return; }
-  if (!items.length) { host.innerHTML = `<div class="panel"><div class="empty"><b>Quiet so far</b>Trades from everyone in the game show up here.</div></div>`; return; }
+  if (!items.length) { host.innerHTML = `<div class="panel"><div class="empty"><b>No trades yet</b>Trades from everyone in the game show up here.</div></div>`; return; }
   let lastDay = "", html = "";
   for (const e of items) { const d = day(e.at); if (d !== lastDay) { html += `<div class="day feed-day">${d}</div>`; lastDay = d; } html += feedItem(e); }
   host.innerHTML = `<div class="feed">${html}</div>`;
@@ -792,6 +846,7 @@ function profileSheet(me) {
     const t = theme();
     el.innerHTML = `<div class="grab"></div>
       <div class="order-head">${avatar({ ...me, color })}<div><h2>${esc(me.display_name)}</h2><p class="sub">${me.is_admin ? "Host" : "Player"}</p></div></div>
+      <div class="shelf" aria-live="polite"></div>
       <label class="field"><span>Name on the ladder</span><input name="n" maxlength="20" value="${esc(me.display_name)}"></label>
       <label class="field"><span>Your ticker</span>
         <div class="tickfield"><input name="t" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(me.ticker ?? "")}" aria-describedby="tkhelp">
@@ -812,6 +867,15 @@ function profileSheet(me) {
       el.querySelector(".order-head .avatar").style.background = color;
       el.querySelector(".tickfield .tk").style.setProperty("--pc", color);
     });
+    db.awards(me.id).then((list) => {
+      const tile = (kind, label) => {
+        const mine = list.filter((a) => a.kind === kind);
+        const best = mine.reduce((m, a) => Math.max(m, Number(a.amount)), 0);
+        return `<div class="trophy ${mine.length ? "" : "none"}">${TROPHY}<b>${mine.length}</b><span>${label}</span>
+          <small>${mine.length ? `Best ${money(best)}` : "Not yet"}</small></div>`;
+      };
+      el.querySelector(".shelf").innerHTML = tile("day", "Day trader of the day") + tile("swing", "Swing trader of the week");
+    }).catch(() => {});
     const tIn = el.querySelector('input[name="t"]');
     tIn.oninput = () => {
       tIn.value = tIn.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);

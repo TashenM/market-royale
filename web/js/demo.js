@@ -1,6 +1,6 @@
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
 const ROOKIE = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
-const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH", guide: {} };
+const me = { id: "me", display_name: "Tashen", color: "#5b5bff", is_admin: true, ticker: "TASH", guide: location.search.includes("guide") ? {} : { all: true } };
 try {   // in preview, you play a brand-new rookie
   if (sessionStorage.getItem("mr.preview") === "1") {
     const n = sessionStorage.getItem("mr.previewName") || "Rookie";
@@ -118,7 +118,7 @@ export const demo = {
     return {
       stage: { ...stage, week: 2, season }, me,
       week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
-      clock: { is_open: true, next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
+      clock: { is_open: !location.search.includes("closed"), next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
       positions, queued, curve,
       ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
@@ -126,9 +126,27 @@ export const demo = {
     };
   },
   async players() { return players; },
+  async awards(id) {
+    await wait(80);
+    if (ROOKIE) return [];
+    return id === "me" ? [{ kind: "day", period: "2026-12-15", amount: 18.4 }, { kind: "day", period: "2026-12-09", amount: 9.1 }, { kind: "swing", period: "2026-12-07", amount: 31.2 }] : [];
+  },
+  async marketDays(from, to) {
+    await wait(60);
+    const out = [];
+    for (let d = new Date(from + "T12:00:00Z"); d <= new Date(to + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+      const day = d.toISOString().slice(0, 10), w = d.getUTCDay();
+      if (!w || w === 6 || ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15"].includes(day)) continue;
+      const early = day === "2026-12-24";
+      out.push({ day, early, open_at: day + "T14:30:00Z", close_at: day + (early ? "T18:00:00Z" : "T21:00:00Z") });
+    }
+    return out;
+  },
   async race(stageId, week) {
     await wait(200);
     const ps = raceSeries(week);
+    const TRO = { me: { day: 2, swing: 1 }, p2: { day: 1, swing: 0 } };
+    ps.forEach((p) => (p.trophies = ROOKIE && p.me ? { day: 0, swing: 0 } : TRO[p.id] ?? { day: 0, swing: 0 }));
     if (ROOKIE) { const r = ps.find((p) => p.me); r.name = me.display_name; r.ticker = me.ticker; r.series = r.series.map(([t]) => [t, 0]); r.now = 0; }
     const today = Date.UTC(2026, 11, 17, 5);
     ps.forEach((p) => {
@@ -203,6 +221,7 @@ export const demo = {
     const W = (id, name, color) => ({ id, name, color, me: id === "me" });
     const K = W("p2", "Keegan", "#ff8a3d"), A = W("p3", "Aisha", "#20c997"), L = W("p4", "Liam", "#d14dd6"), T = W("me", "Tashen", "#5b5bff");
     const all = [
+      { key: "a:day:2026-12-16", at: iso(now - 40 * 60e3), kind: "award", who: K, data: { award: "day", amount: 18.4, period: "2026-12-16" }, reactions: { "👏": { n: 2 } } },
       { key: "o:120", at: iso(now - 18 * 60e3), kind: "trade", who: K, data: { side: "buy", amount: 400 }, reactions: { "🔥": { n: 2, mine: true }, "👀": { n: 1 } } },
       { key: "o:119", at: iso(now - 52 * 60e3), kind: "trade", who: A, data: { side: "sell", amount: 289.6, result: 31.95, result_pct: 12.4, all: true }, reactions: { "👏": { n: 3 } } },
       { key: "o:118", at: iso(now - 3.2 * 3600e3), kind: "trade", who: T, data: { side: "buy", amount: 150 }, reactions: {} },

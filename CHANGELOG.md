@@ -3,6 +3,21 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.10.0 (13 December 2026)
+
+- **Trading calendar.** The game now follows the official US market calendar, updated daily: holidays and early closes.
+- **Weeks and stages end at the last real trading moment.** For example Stage 1 now ends Thursday 24 December at 1 pm
+  New York (8 pm in Johannesburg), since Friday is Christmas. Countdowns follow it.
+- **Home week strip shows Monday to Sunday,** with market holidays ("Closed") and early closes (the closing time) marked.
+- **Market open or closed mood.** The home dashboard is calmer while the market is closed and comes alive when it opens.
+- **Realized and unrealized** amounts on the home dashboard, for this stage.
+- **Awards** (no points): Day trader of the day (most profitable stock bought and fully sold the same day) and
+  Swing trader of the week (most profitable stock bought and sold within the week, held over at least 2 nights).
+  They show in the group feed, as trophies on the ladder, and on a trophy shelf in your profile.
+- **About prices:** (i) buttons next to prices explain how current each price is and what price trades go through at.
+- Popular stocks on the Trade tab now refresh every 5 minutes, and opening a stock updates its price everywhere.
+- Plainer wording across the welcome guide, tours and a few other messages. The welcome screen no longer shows a name.
+
 ## 0.9.0 (13 December 2026)
 
 - **Welcome guide.** New players see "Welcome to the market, rookie" the first time they sign in: what the game is

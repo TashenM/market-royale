@@ -4,7 +4,7 @@
 import { db } from "./data.js";
 import { esc, money, signed, pct, tone, dateShort } from "./fmt.js";
 import { countUp } from "./ui.js";
-import { state, refreshHome, inviteSheet } from "./views.js";
+import { state, refreshHome, inviteSheet, TROPHY } from "./views.js";
 
 let timers = [];
 const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
@@ -250,12 +250,18 @@ const tick = (p) => `<b class="tk" style="--pc:${esc(p.color)}">${esc(p.ticker)}
 function headline(m) {
   const [a, b] = m.ranked, me = m.players.find((p) => p.me);
   if (!a) return "";
-  if (m.players.length === 1) return `${tick(a)} is out alone. Invite someone to race.`;
+  if (m.players.length === 1) return "";
   if (me && me.rank === 1) return `You lead by <b>${money(a.now - b.now)}</b>`;
   if (me) { const ahead = m.ranked[me.rank - 2]; return `You're ${me.rank === 2 ? "2nd" : me.rank === 3 ? "3rd" : me.rank + "th"}, <b>${money(ahead.now - me.now)}</b> behind ${tick(ahead)}`; }
   return `${tick(a)} leads by <b>${money(a.now - b.now)}</b>`;
 }
 
+function trophies(p) {
+  const d = p.trophies?.day ?? 0, s = p.trophies?.swing ?? 0;
+  if (!d && !s) return "";
+  const label = [d ? `${d} Day trader of the day` : "", s ? `${s} Swing trader of the week` : ""].filter(Boolean).join(", ");
+  return `<span class="wl-tro" title="${label}" aria-label="${label}">${TROPHY}${d + s}</span>`;
+}
 function board(m, open) {
   return m.ranked.map((p, i) => {
     const ahead = m.ranked[i - 1], next = m.ranked[i + 1], lead = p.rank === 1 && m.ranked.length > 1;
@@ -266,7 +272,7 @@ function board(m, open) {
     return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" style="--pc:${esc(p.color)};--i:${i}">
       ${lead ? `<span class="wl-ribbon">Leader</span>` : ""}
       ${rankCard(p.rank)}
-      <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}</div>
+      <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}${trophies(p)}</div>
         <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b></div></div>
       ${candles(p)}
       <div class="wl-val"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>${day}</div>

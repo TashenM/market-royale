@@ -24,6 +24,10 @@ async function getJSON(url: string, headers: Record<string, string> = {}) {
 export type Clock = { is_open: boolean; next_open: string; next_close: string; timestamp: string };
 export const clock = (): Promise<Clock> => getJSON("https://paper-api.alpaca.markets/v2/clock", AH);
 
+/** Official trading days (holidays left out, early closes shown by their close time). */
+export const calendar = (start: string, end: string) =>
+  getJSON(`https://paper-api.alpaca.markets/v2/calendar?start=${start}&end=${end}`, AH) as Promise<{ date: string; open: string; close: string }[]>;
+
 export async function assets() {
   const list = await getJSON("https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity", AH) as any[];
   return list.filter((a) => a.tradable && ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"].includes(a.exchange));
