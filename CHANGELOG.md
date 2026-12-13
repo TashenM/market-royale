@@ -3,6 +3,13 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.14.2 (13 December 2026)
+
+- Sign-in line now reads "Trade US stocks and compete against your friends."
+- Redesigned sign-in screen: the header carries a rising candlestick chart that ends on a gold crown candle, and the
+  form sits on its own panel overlapping the header, so the screen no longer has a large empty gap.
+- Tighter layout on short phones so the Sign in button stays on screen.
+
 ## 0.14.1 (13 December 2026)
 
 - Simpler wording under the logo on the sign-in and invite-code screens.

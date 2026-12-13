@@ -1279,3 +1279,44 @@ a { color: inherit; }
 .signin .mark { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; font-size: 0; line-height: 1; margin: 54px 0 0; }
 .signin .mark .mr-w1 { fill: #fff; } .signin .mark .mr-w2 { fill: #a99cff; }
 .signin .hero-mark { border-radius: 18px; filter: drop-shadow(0 14px 30px rgba(120, 100, 255, .55)); }
+
+/* ── 0.14.2 sign in: chart header + overlapping form panel ── */
+.signin { padding-bottom: calc(18px + var(--safe-b)); }
+.signin .hero { flex: 1 1 auto; display: flex; flex-direction: column; min-height: min(330px, 44vh); padding: 22px 22px 0; margin: 0 -8px; }
+.signin .mark { margin: 26px 0 0; gap: 16px; }
+.signin .lede { font-size: 17px; max-width: 24ch; color: #c9c6f2; }
+.signin .hero-chart { display: block; width: calc(100% + 44px); margin: auto -22px 0; flex: 1 1 auto; min-height: 130px; max-height: 230px; padding-bottom: 40px; }
+.signin-join .hero { min-height: 0; flex: 0 0 auto; }
+.signin-join .hero-chart { min-height: 96px; max-height: 120px; }
+.hc line { stroke-width: 1.4; stroke-linecap: round; }
+.hc-up rect { fill: rgba(255, 255, 255, .82); } .hc-up line { stroke: rgba(255, 255, 255, .5); }
+.hc-down rect { fill: rgba(169, 156, 255, .38); } .hc-down line { stroke: rgba(169, 156, 255, .38); }
+.hc-gold rect { fill: var(--gold); } .hc-gold line { stroke: var(--gold); }
+.hc-crown { fill: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 200, 80, .6)); }
+.hc-level { stroke: rgba(255, 213, 107, .45); stroke-width: 1; stroke-dasharray: 3 5; }
+.signin form {
+  position: relative; z-index: 1; margin: -40px 0 0; padding: 20px 18px 16px; border-radius: 26px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 -10px 40px rgba(10, 8, 40, .28);
+}
+.signin form .field:first-child { margin-top: 0; }
+.signin form .link { display: block; margin: 10px auto 0; padding: 8px 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hc { transform-box: fill-box; transform-origin: 50% 100%; animation: hcIn .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 35ms); }
+  .hc-crown, .hc-level { animation: hcFade .5s ease-out .75s both; }
+  @keyframes hcIn { from { opacity: 0; transform: scaleY(.2); } }
+  @keyframes hcFade { from { opacity: 0; } }
+}
+.signin .hero-chart { min-height: 110px; }
+.signin-join .hero { padding-bottom: 58px; }
+.signin form .msg { margin: 8px 0 0; min-height: 0; }
+.signin form .msg:empty { margin: 0; }
+@media (max-height: 720px) {
+  .signin { padding-top: calc(var(--safe-t) + 12px); }
+  .signin .hero { min-height: 0; padding-top: 16px; }
+  .signin .mark { margin-top: 6px; gap: 12px; }
+  .signin .hero-mark { width: 56px; height: 56px; }
+  .signin .hero-chart { min-height: 96px; max-height: 130px; }
+  .signin form { padding-top: 16px; }
+  .signin form .field { margin-top: 12px; }
+  .signin form .field:first-child { margin-top: 0; }
+}

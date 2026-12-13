@@ -1,6 +1,6 @@
 // Screens.
 import { db } from "./data.js";
-import { brand, markSVG, wordmarkSVG } from "./brand.js";
+import { brand, markSVG, wordmarkSVG, heroChartSVG } from "./brand.js";
 import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
 import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
@@ -51,9 +51,9 @@ const medalClass = (r) => (r === 1 ? "m-1" : r === 2 ? "m-2" : r === 3 ? "m-3" :
 
 /* ───────────────────────── sign in / join ───────────────────────── */
 export function signIn(root, mode = "in") {
-  const head = `<div class="hero"><h1 class="mark">${markSVG(72, "hero-mark")}${wordmarkSVG(34)}</h1>${mode === "in" ? `<p class="lede">Buy and sell real US stocks with play money, against your friends.</p>` : `<p class="lede">Enter the code you were sent to create your account.</p>`}</div>`;
+  const head = `<div class="hero"><h1 class="mark">${markSVG(72, "hero-mark")}${wordmarkSVG(34)}</h1>${mode === "in" ? `<p class="lede">Trade US stocks and compete against your friends.</p>` : `<p class="lede">Enter the code you were sent to create your account.</p>`}${mode === "in" ? heroChartSVG() : ""}</div>`;
   if (mode === "in") {
-    root.innerHTML = `<div class="signin">${head}
+    root.innerHTML = `<div class="signin signin-${mode}">${head}
       <form novalidate>
         <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" inputmode="email"></label>
         <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password"></label>
@@ -72,7 +72,7 @@ export function signIn(root, mode = "in") {
     return;
   }
   const code = new URLSearchParams(location.search).get("invite") ?? "";
-  root.innerHTML = `<div class="signin">${head}
+  root.innerHTML = `<div class="signin signin-${mode}">${head}
     <form novalidate>
       <label class="field"><span>Invite code</span><input name="code" class="code-input" style="letter-spacing:.18em" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" value="${esc(code)}"></label>
       <label class="field"><span>Your name on the ladder</span><input name="name" maxlength="20" autocomplete="nickname"></label>
