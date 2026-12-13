@@ -3,6 +3,11 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.0.2 (13 December 2026)
+
+- The home and ladder tours no longer run on the pre-season screen (the home tour pointed "Your earnings" at the
+  start date). They now wait until the stage is running, and anyone who already saw them will see them again then.
+
 ## 1.0.1 (13 December 2026)
 
 - **Stage 1 opens early:** Sunday 13 December at 20:00 South Africa time. Everyone gets their $1,000 then and can

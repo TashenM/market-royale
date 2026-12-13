@@ -77,8 +77,11 @@ export async function runGuide(key) {
     if (!go) { await mark(key); return; }
   }
   if (!TOURS[key] || seen(m, key)) return;
+  // Wait for the real screen: before a stage is running, home and ladder show placeholders the tour would misread.
+  if (NEEDS[key] && !document.querySelector(NEEDS[key])) return;
   await tour(key);
 }
+const NEEDS = { home: ".weekstrip", ladder: ".race-chart" };
 /** Tours inside sheets: the trade deck and its protect panel. */
 export async function runSheetGuide(key) {
   if (busy) return;
