@@ -48,10 +48,13 @@ jobs:
         run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api --yes
       - name: Check public sign-ups are off
         run: |
-          R=$(curl -s -o /tmp/auth.json -w "%{http_code}" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_ID/config/auth")
-          if [ "$R" != "200" ]; then echo "::warning::Couldn't read the sign-up setting (HTTP $R). Check it in the dashboard."; exit 0; fi
-          V=$(python3 -c "import json; print(json.load(open('/tmp/auth.json')).get('disable_signup'))")
-          if [ "$V" = "True" ]; then echo "Public sign-ups: OFF (invite only)"; else echo "::warning::Public sign-ups are ON. Turn off 'Allow new users to sign up' in Supabase Authentication settings."; echo "Public sign-ups: ON"; fi
+          KEYS=$(supabase projects api-keys --project-ref "$PROJECT_ID" -o json)
+          KEY=$(echo "$KEYS" | jq -r '[.[] | select(.type=="publishable")][0].api_key // empty')
+          [ -z "$KEY" ] && KEY=$(echo "$KEYS" | jq -r '[.[] | select(.name=="anon")][0].api_key')
+          V=$(curl -s -H "apikey: $KEY" "https://$PROJECT_ID.supabase.co/auth/v1/settings" | jq -r '.disable_signup')
+          if [ "$V" = "true" ]; then echo "Public sign-ups: OFF (invite only)";
+          elif [ "$V" = "false" ]; then echo "::warning::Public sign-ups are ON. Turn off 'Allow new users to sign up' in Supabase Authentication settings."; echo "Public sign-ups: ON";
+          else echo "::warning::Couldn't read the sign-up setting. Check it in the dashboard."; fi
 
   website:
     needs: backend
