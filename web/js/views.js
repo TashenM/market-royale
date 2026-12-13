@@ -51,7 +51,7 @@ const medalClass = (r) => (r === 1 ? "m-1" : r === 2 ? "m-2" : r === 3 ? "m-3" :
 
 /* ───────────────────────── sign in / join ───────────────────────── */
 export function signIn(root, mode = "in") {
-  const head = `<div class="hero"><h1 class="mark">${markSVG(72, "hero-mark")}${wordmarkSVG(34)}</h1>${mode === "in" ? `<p class="lede">A private stock race between friends. Real prices, play money.</p>` : `<p class="lede">Enter the invite code you were sent, then set up your player.</p>`}</div>`;
+  const head = `<div class="hero"><h1 class="mark">${markSVG(72, "hero-mark")}${wordmarkSVG(34)}</h1>${mode === "in" ? `<p class="lede">Buy and sell real US stocks with play money, against your friends.</p>` : `<p class="lede">Enter the code you were sent to create your account.</p>`}</div>`;
   if (mode === "in") {
     root.innerHTML = `<div class="signin">${head}
       <form novalidate>

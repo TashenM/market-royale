@@ -3,6 +3,10 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 0.14.1 (13 December 2026)
+
+- Simpler wording under the logo on the sign-in and invite-code screens.
+
 ## 0.14.0 (13 December 2026)
 
 - **New logo:** three rising candlesticks on the violet gradient; the tall gold middle candle and the gold tips of
