@@ -56,15 +56,18 @@ export const finnhubQuote = (symbol: string): Promise<Quote> =>
   getJSON(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FKEY}`);
 
 /** A price fresh enough to trade on right now, or null. */
-// Company logo URL ("" when Finnhub has none, e.g. most ETFs).
-export async function finnhubLogo(symbol: string): Promise<string> {
+// Company logo URL ("" when Finnhub has none, e.g. most ETFs) and industry, from the company profile.
+export async function finnhubProfile(symbol: string): Promise<{ logo: string; industry: string | null }> {
   const p = await getJSON(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${FKEY}`);
-  return typeof p?.logo === "string" && p.logo.startsWith("https://") ? p.logo : "";
+  return {
+    logo: typeof p?.logo === "string" && p.logo.startsWith("https://") ? p.logo : "",
+    industry: typeof p?.finnhubIndustry === "string" && p.finnhubIndustry ? p.finnhubIndustry.slice(0, 60) : null,
+  };
 }
 export async function saveLogo(symbol: string): Promise<string | null> {
   try {
-    const logo = await finnhubLogo(symbol);
-    await admin.from("assets").update({ logo: logo || null, logo_checked: new Date().toISOString() }).eq("symbol", symbol);
+    const { logo, industry } = await finnhubProfile(symbol);
+    await admin.from("assets").update({ logo: logo || null, industry, logo_checked: new Date().toISOString() }).eq("symbol", symbol);
     return logo || null;
   } catch { return null; }
 }
@@ -84,7 +87,7 @@ export async function livePrice(symbol: string): Promise<{ price: number; source
 }
 
 const RANGES: Record<string, { tf: string; back: number }> = {
-  "1D": { tf: "5Min", back: 1 }, "1W": { tf: "30Min", back: 7 }, "1M": { tf: "1Day", back: 31 },
+  "1D": { tf: "1Min", back: 1 }, "1W": { tf: "30Min", back: 7 }, "1M": { tf: "1Day", back: 31 },
   "3M": { tf: "1Day", back: 92 }, "1Y": { tf: "1Week", back: 366 },
 };
 
@@ -93,9 +96,17 @@ export async function bars(symbol: string, range: string) {
   // intraday views start from the most recent session, which may be days ago
   const start = new Date(Date.now() - (r.back + (range === "1D" ? 4 : 0)) * 86400e3).toISOString();
   const end = new Date(Date.now() - 16 * 60e3).toISOString(); // free plan: all-exchange data older than 15 min
-  const url = `https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/bars?timeframe=${r.tf}&start=${start}&end=${end}&feed=sip&adjustment=split&limit=10000`;
-  const j = await getJSON(url, AH).catch(async () => await getJSON(url.replace("feed=sip", "feed=iex"), AH));
-  let b = (j.bars ?? []) as { t: string; c: number }[];
+  const sip = `https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/bars?timeframe=${r.tf}&start=${start}&end=${end}&feed=sip&adjustment=split&limit=10000`;
+  let b: { t: string; c: number }[] = [];
+  if (range === "1D") {
+    // today's chart in real time from the free IEX feed (one exchange); fall back to the delayed feed if it's empty
+    const iex = `https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/bars?timeframe=1Min&start=${start}&feed=iex&adjustment=split&limit=10000`;
+    b = ((await getJSON(iex, AH).catch(() => ({}))).bars ?? []);
+  }
+  if (b.length < 2) {
+    const j = await getJSON(sip, AH).catch(async () => await getJSON(sip.replace("feed=sip", "feed=iex"), AH));
+    b = (j.bars ?? []) as { t: string; c: number }[];
+  }
   if (range === "1D" && b.length) {
     const lastDay = b[b.length - 1].t.slice(0, 10);
     b = b.filter((x) => x.t.slice(0, 10) === lastDay);

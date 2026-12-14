@@ -44,6 +44,8 @@ jobs:
             if supabase db push --remote="postgresql://postgres.$PROJECT_ID:$ENC@$HOST:5432/postgres" --include-all --yes; then exit 0; fi
           done
           exit 1
+      - name: Sync the stock catalog to the functions
+        run: node scripts/sync-catalog.mjs
       - name: Deploy server functions
         run: supabase functions deploy api tick --project-ref "$PROJECT_ID" --use-api --yes
       - name: Check public sign-ups are off

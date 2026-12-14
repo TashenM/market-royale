@@ -38,11 +38,12 @@ const TOURS = {
   ladder: () => [
     { sel: ".race-chart", title: "The race", text: "Everyone's earnings over the week. Drag across the chart to see any moment." },
     { sel: ".xboard .wl, .xboard .xrow", title: "Rankings", text: "1st place holds the black card, 2nd platinum and 3rd gold. Trophies show awards won." },
-    { sel: ".screen > .seg", title: "Week, stage and season", text: "Switch between this week, the whole stage and the season standings." },
+    { sel: ".screen > .seg", title: "Today, week, stage and season", text: "Switch between today, this week, the whole stage and the season standings." },
   ],
   trade: () => [
-    { sel: ".search", title: "Search", text: "Find any US stock by company name or ticker." },
-    { sel: ".results .row", title: "Stock details", text: "Tap a stock to see its price and chart." },
+    { sel: ".search", title: "Search", text: "Type a company, a brand or a product, like “iPhone” or “Coke”." },
+    { sel: ".cats", title: "Browse", text: "Not sure what to look for? Pick a category." },
+    { sel: ".results .row, .mv-row .mv", title: "Stock details", text: "Tap a stock to see its price and chart." },
   ],
   stock: () => [
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },

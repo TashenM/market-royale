@@ -1,9 +1,10 @@
-// Market Royale: the game clock. Called every 5 minutes by pg_cron.
+// Market Royale: the game clock. Called by pg_cron every minute while the market is open, every 5 minutes otherwise.
 //  - keeps the market clock and the stock list current
 //  - fills orders that waited for the open, at the opening price
 //  - refreshes prices of everything held, and takes official closing prices after 4 pm New York
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
 import { admin, assets, calendar, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
+import { CATALOG } from "../_shared/catalog.ts";
 
 
 function nyParts(d = new Date()) {
@@ -24,15 +25,19 @@ Deno.serve(async (req) => {
   const token = req.headers.get("x-run-token") ?? "";
   const { data: ok } = token ? await admin.rpc("mr_check_run_token", { p_token: token }) : { data: false };
   if (ok !== true) return new Response("forbidden", { status: 403 });
+  // never two runs at once: if the last one is still going, skip this one
+  const { data: got } = await admin.rpc("mr_tick_lock");
+  if (got !== true) return Response.json({ ok: true, skipped: "previous run still going" });
   const log: string[] = [];
   const ny = nyParts();
+  const fiveMin = ny.minutes % 5 === 0;   // slower chores only every 5 minutes
   try {
     // 1. market clock
     const ck = await clock();
     await admin.from("market_clock").upsert({ id: 1, is_open: ck.is_open, next_open: ck.next_open, next_close: ck.next_close, updated_at: new Date().toISOString() });
 
     // 2. stock list, once a day
-    if ((await meta("assets_synced")) !== ny.date) {
+    if (fiveMin && (await meta("assets_synced")) !== ny.date) {
       const list = await assets();
       const rows = list.map((a) => ({ symbol: a.symbol, name: a.name || a.symbol, exchange: a.exchange, fractionable: a.fractionable, updated_at: new Date().toISOString() }));
       for (let i = 0; i < rows.length; i += 1000) {
@@ -44,7 +49,7 @@ Deno.serve(async (req) => {
     }
 
     // 2b. trading calendar (holidays, early closes), once a day, about 5 months ahead
-    if ((await meta("calendar_synced")) !== ny.date) {
+    if (fiveMin && (await meta("calendar_synced")) !== ny.date) {
       const from = new Date(Date.now() - 40 * 86400e3).toISOString().slice(0, 10);
       const to = new Date(Date.now() + 150 * 86400e3).toISOString().slice(0, 10);
       const days = await calendar(from, to);
@@ -79,10 +84,10 @@ Deno.serve(async (req) => {
         }
         log.push(`filled at open ${Object.keys(opens).length} symbols`);
       }
-      // 4. prices for everything held or waiting, plus the Trade tab's popular list (every 5 minutes)
+      // 4. prices every minute: everything held or waiting, plus every stock the Trade tab shows.
+      //    One request per feed covers them all (Alpaca free: 200 requests a minute).
+      const snap = await snapshots([...new Set([...symbols, ...CATALOG])]);
       {
-        const POPULAR_LIST = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "KO", "DIS", "SPY", "QQQ"];
-        const snap = await snapshots([...new Set([...symbols, ...POPULAR_LIST])]);
         const rows = Object.entries(snap).map(([symbol, s]) => ({
           symbol,
           last: s.best?.latestTrade?.p ?? null,
@@ -91,31 +96,29 @@ Deno.serve(async (req) => {
           day_open: s.sip?.dailyBar?.o ?? null,
           source: s.best === s.iex ? "iex" : "delayed_sip",
           updated_at: new Date().toISOString(),
-        }));
+        })).filter((r) => r.last != null);
         await admin.from("prices").upsert(rows);
       }
-      // 4b. stop-loss and take-profit: checked against the real-time price, sold at that price
+      // 4b. stop-loss and take-profit: checked every minute against the real-time IEX price just fetched,
+      //     so no extra requests (Finnhub's 60 a minute stays free for players opening stock pages)
       {
         const { data: live } = await admin.rpc("mr_live_exits");
-        const bySym = new Map<string, any[]>();
-        for (const e of live ?? []) bySym.set(e.symbol, [...(bySym.get(e.symbol) ?? []), e]);
-        let fired = 0;
-        for (const [sym, rows] of bySym) {
-          let q;
-          try { q = await finnhubQuote(sym); } catch { continue; }
-          const fresh = q?.c > 0 && q.t && Date.now() / 1000 - q.t < 300;
+        let fired = 0, checked = 0;
+        for (const e of live ?? []) {
+          const t = snap[e.symbol]?.iex?.latestTrade;
+          const px = Number(t?.p), fresh = px > 0 && Date.now() - Date.parse(t?.t ?? 0) < 300e3;
           if (!fresh) continue;
-          for (const e of rows) {
-            const why = e.stop_price != null && q.c <= Number(e.stop_price) ? "stop"
-                      : e.target_price != null && q.c >= Number(e.target_price) ? "target" : null;
-            if (!why) continue;
-            const { error } = await admin.rpc("mr_sell", { p_player: e.player_id, p_symbol: sym, p_amount: null, p_qty: null, p_all: true, p_price: q.c, p_source: why });
-            if (error) log.push(`${why} ${sym}: ${error.message}`); else fired++;
-          }
+          checked++;
+          const why = e.stop_price != null && px <= Number(e.stop_price) ? "stop"
+                    : e.target_price != null && px >= Number(e.target_price) ? "target" : null;
+          if (!why) continue;
+          const { error } = await admin.rpc("mr_sell", { p_player: e.player_id, p_symbol: e.symbol, p_amount: null, p_qty: null, p_all: true, p_price: px, p_source: why });
+          if (error) log.push(`${why} ${e.symbol}: ${error.message}`); else fired++;
         }
-        if (bySym.size) log.push(`exits checked ${bySym.size}, fired ${fired}`);
+        if (live?.length) log.push(`exits checked ${checked}/${live.length}, fired ${fired}`);
       }
-      if (ny.minutes % 15 < 5) await admin.rpc("mr_snapshot");
+      // 4c. everyone's earnings, every minute (the Today race and the live dashboard)
+      await admin.rpc("mr_snapshot");
     } else if (ny.minutes >= 16 * 60 + 5 && (await meta("closed_for")) !== ny.date) {
       // 5. after the close: official closing prices (Finnhub's last price is the 4 pm close)
       const rows = [];
@@ -132,9 +135,9 @@ Deno.serve(async (req) => {
       log.push(`closing prices ${rows.length}/${symbols.length}`);
     }
 
-    // 6. logos: a few per run, stocks people hold or trade first, then the popular list, then the rest
-    {
-      const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "KO", "DIS"];
+    // 6. logos and industries: a few every 5 minutes, stocks people hold or trade first, then the catalog, then the rest
+    if (fiveMin) {
+      const POPULAR = CATALOG;
       const { data: traded } = await admin.from("orders").select("symbol").order("id", { ascending: false }).limit(200);
       const first = [...new Set([...symbols, ...(traded ?? []).map((r) => r.symbol), ...POPULAR])];
       const { data: todo1 } = await admin.from("assets").select("symbol").in("symbol", first).is("logo_checked", null);
@@ -158,5 +161,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error(e);
     return Response.json({ ok: false, error: String(e), log }, { status: 500 });
+  } finally {
+    await admin.rpc("mr_tick_unlock");
   }
 });

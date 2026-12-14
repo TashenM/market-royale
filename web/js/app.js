@@ -1,7 +1,7 @@
 // Boot and routing.
 import { db } from "./data.js";
 import { CONFIG } from "./config.js";
-import { icon, theme, startLogos } from "./ui.js";
+import { icon, theme, startLogos, toast } from "./ui.js";
 import { state, signIn, home, trade, stock, activity } from "./views.js";
 import { ladderScreen } from "./exchange.js";
 import { runGuide } from "./guide.js";
@@ -30,6 +30,8 @@ async function render() {
   for (const [re, view, tab, params] of routes) {
     const m = hash.match(re);
     if (!m) continue;
+    state.onLive = null;   // each screen sets its own live handler
+    state.prevRoute = state.route; state.route = hash;
     root.innerHTML = `<main class="screen"></main>${hash.startsWith("#/stock/") ? "" : tabs(tab)}`;
     window.scrollTo(0, 0);
     try {
@@ -68,9 +70,31 @@ async function start() {
   }
   db.onAuth((s) => { if (!s) location.reload(); });
   window.addEventListener("hashchange", render);
-  // keep numbers fresh while the app is in front
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && /^#?\/?$/.test(location.hash || "#/")) render(); });
-  setInterval(() => { if (!document.hidden && /^#?\/?$/.test(location.hash || "#/") && !document.querySelector(".sheet")) render(); }, 120000);
+  // Live: the server signals the end of every run (each minute while the market is open). The screen on show
+  // refreshes in place. If the live connection drops, a slow check of the clock keeps things moving.
+  let lastRun = "", exitsSince = new Date().toISOString(), busy = false;
+  const live = async (row) => {
+    if (!row || busy) return;
+    if (row.updated_at && row.updated_at === lastRun) return;
+    lastRun = row.updated_at ?? String(Date.now());
+    state.clock = row;
+    if (document.hidden) return;
+    busy = true;
+    try {
+      // your stop-loss or take-profit went through: say so wherever you are
+      const fired = await db.recentExits(exitsSince).catch(() => []);
+      for (const o of fired) {
+        toast(`Your ${o.fill_source === "stop" ? "stop-loss" : "take-profit"} sold ${o.symbol}${o.realized != null ? ` (${Number(o.realized) >= 0 ? "+" : "−"}$${Math.abs(Number(o.realized)).toFixed(2)})` : ""}`);
+        exitsSince = o.filled_at;
+      }
+      if (state.home) state.home.stale = true;
+      if (!document.querySelector(".sheet")) await state.onLive?.(row);
+    } catch (e) { console.warn("live", e); }
+    finally { busy = false; }
+  };
+  db.live(live);
+  setInterval(() => { if (!document.hidden) db.clock().then(live).catch(() => {}); }, 75000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) db.clock().then((r) => { lastRun = ""; live(r); }).catch(() => {}); });
   render();
 }
 start();

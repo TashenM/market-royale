@@ -3,7 +3,7 @@
 //   season:       the season index, points per stage
 import { db } from "./data.js";
 import { esc, money, signed, pct, tone, dateShort } from "./fmt.js";
-import { countUp } from "./ui.js";
+import { countUp, liveChange } from "./ui.js";
 import { state, refreshHome, inviteSheet, TROPHY } from "./views.js";
 
 let timers = [];
@@ -34,11 +34,14 @@ const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 function model(race) {
   const NOW = race.now ? new Date(race.now).getTime() : Date.now();
   const start = ny(race.starts_at).date;
-  const days = Math.round(bizDays(start, ny(race.ends_at).date)) + 1;
-  const live = race.stage.status === "active" && NOW < new Date(race.ends_at).getTime();
-  const nowX = live ? Math.min(days, Math.max(0, tx(NOW, start))) : days;
+  const dayMode = !!race.day;   // the Today race: one session, x runs from the open (0) to the close (1)
+  const t0 = new Date(race.starts_at).getTime(), t1 = new Date(race.ends_at).getTime();
+  const xOf = dayMode ? (t) => Math.max(0, Math.min(1, (new Date(t).getTime() - t0) / (t1 - t0))) : (t) => tx(t, start);
+  const days = dayMode ? 1 : Math.round(bizDays(start, ny(race.ends_at).date)) + 1;
+  const live = race.stage.status === "active" && NOW < t1 && (!dayMode || NOW >= t0);
+  const nowX = live ? Math.min(days, Math.max(0, xOf(NOW))) : dayMode && NOW < t0 ? 0 : days;
   const players = race.players.map((p) => {
-    const pts = [[0, 0], ...p.series.map(([t, v]) => [tx(t, start), Number(v)])].filter(([x]) => x <= days);
+    const pts = [[0, 0], ...p.series.map(([t, v]) => [xOf(t), Number(v)])].filter(([x]) => x <= days);
     if (live && nowX > (pts.at(-1)?.[0] ?? 0)) pts.push([nowX, Number(p.now)]);
     else if (pts.length) pts[pts.length - 1][1] = Number(p.now);  // the last point is always the live figure
     return { ...p, now: Number(p.now), prev: p.prev == null ? null : Number(p.prev), pts };
@@ -78,11 +81,12 @@ function model(race) {
   if (leader) leader.streak = streak;
   const mover = [...players].filter((p) => p.today_pct != null).sort((a, b) => Math.abs(b.today_pct) - Math.abs(a.today_pct))[0];
   if (mover && Math.abs(mover.today_pct) >= 0.5 && players.length > 1) mover.mover = true;
-  return { start, days, live, nowX, players, ranked: byNow, overtakes, dayLeaders, weekNow: race.week_now };
+  return { start, days, live, nowX, players, ranked: byNow, overtakes, dayLeaders, weekNow: race.week_now, dayMode, t0, t1 };
 }
 
 /* ── the race chart ── */
-function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
+const hourLabel = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: new Date(ms).getMinutes() ? "2-digit" : undefined });
+function drawRace(host, m, { weekEnds = [], winners = [], quiet = false } = {}) {
   const W = Math.max(300, host.clientWidth), H = 218, L = 10, R = 46, T = 30, B = 24;
   const vals = m.players.flatMap((p) => p.pts.map(([, v]) => v));
   let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
@@ -100,12 +104,23 @@ function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
   const hatch = el("pattern", { id: "rhatch", width: "6", height: "6", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
   el("line", { x1: 0, y1: 0, x2: 0, y2: 6, class: "r-hatch" }, hatch);
 
-  // day and week grid
-  for (let d = 0; d <= m.days; d++) {
+  // day and week grid (the Today race has an hour grid in your own time)
+  if (m.dayMode) {
+    el("line", { x1: X(0), x2: X(0), y1: T - 6, y2: H - B, class: "r-grid major" });
+    el("line", { x1: X(1), x2: X(1), y1: T - 6, y2: H - B, class: "r-grid major" });
+    const first = Math.ceil(m.t0 / 3600e3) * 3600e3;
+    for (let t = first; t < m.t1; t += 3600e3) {
+      const x = (t - m.t0) / (m.t1 - m.t0);
+      el("line", { x1: X(x), x2: X(x), y1: T - 6, y2: H - B, class: "r-grid" });
+      if (x > 0.13 && x < 0.82) el("text", { x: X(x), y: H - 7, class: "r-axis", "text-anchor": "middle" }).textContent = hourLabel(t);
+    }
+    el("text", { x: X(0) + 2, y: H - 7, class: "r-axis", "text-anchor": "start" }).textContent = hourLabel(m.t0);
+    el("text", { x: X(1), y: H - 7, class: "r-axis", "text-anchor": "end" }).textContent = hourLabel(m.t1);
+  } else for (let d = 0; d <= m.days; d++) {
     const major = m.days > 5 ? d % 5 === 0 : true;
     el("line", { x1: X(d), x2: X(d), y1: T - 6, y2: H - B, class: major ? "r-grid major" : "r-grid" });
   }
-  if (m.days <= 5) {
+  if (m.dayMode) { /* labelled above */ } else if (m.days <= 5) {
     for (let d = 0; d < m.days; d++) el("text", { x: X(d + 0.5), y: H - 7, class: "r-axis", "text-anchor": "middle" }).textContent = DAY[d] ?? "";
   } else {
     for (let w = 0; w < m.days / 5; w++) {
@@ -163,7 +178,8 @@ function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
   });
 
   host.innerHTML = ""; host.append(svg);
-  if (!reduceMotion()) {
+  if (quiet) svg.classList.add("quiet");
+  if (!reduceMotion() && !quiet) {
     paths.forEach((pth, i) => {
       const len = pth.getTotalLength();
       pth.style.strokeDasharray = `${len}`; pth.style.strokeDashoffset = `${len}`;
@@ -187,8 +203,9 @@ function drawRace(host, m, { weekEnds = [], winners = [] } = {}) {
     sl.setAttribute("x1", X(x)); sl.setAttribute("x2", X(x));
     m.players.forEach((p, i) => { dots[i].setAttribute("cx", X(x)); dots[i].setAttribute("cy", Y(at(p, x))); });
     const d = Math.min(m.days - 1, Math.floor(x)), mins = 570 + Math.round((x - d) * 390);
-    const when = m.days <= 5 ? `${DAY[d]} ${((Math.floor(mins / 60) + 11) % 12) + 1}:${String(mins % 60).padStart(2, "0")}${mins >= 720 ? "pm" : "am"} NY`
-                             : `Week ${Math.floor(d / 5) + 1}, ${DAY[d % 5]}`;
+    const when = m.dayMode ? new Date(m.t0 + x * (m.t1 - m.t0)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      : m.days <= 5 ? `${DAY[d]} ${((Math.floor(mins / 60) + 11) % 12) + 1}:${String(mins % 60).padStart(2, "0")}${mins >= 720 ? "pm" : "am"} NY`
+                    : `Week ${Math.floor(d / 5) + 1}, ${DAY[d % 5]}`;
     const rows = [...m.players].map((p) => ({ p, v: at(p, x) })).sort((a, b) => b.v - a.v);
     readout.innerHTML = `<span class="rr-when">${when}</span>${rows.map(({ p, v }) => `<span class="rr" style="--pc:${esc(p.color)}"><i></i>${esc(p.ticker)} <b class="${tone(v)}">${signed(v)}</b></span>`).join("")}`;
     readout.classList.add("on");
@@ -274,14 +291,15 @@ function board(m, open, stageView) {
   return m.ranked.map((p, i) => {
     const ahead = m.ranked[i - 1], next = m.ranked[i + 1], lead = p.rank === 1 && m.ranked.length > 1;
     const move = p.move > 0 ? `<span class="xmove up">▲${p.move}</span>` : p.move < 0 ? `<span class="xmove down">▼${-p.move}</span>` : "";
-    const tags = [p.streak >= 2 ? `${p.streak} days on top` : "", p.mover ? "Biggest mover" : ""].filter(Boolean);
+    const tags = [p.streak >= 2 && !m.dayMode ? `${p.streak} days on top` : "", p.mover ? "Biggest mover today" : ""].filter(Boolean);
+    const gap = ahead ? `<span class="wl-gap">${money(ahead.now - p.now + 0.01)} to catch ${esc(ahead.ticker)}</span>` : next ? `<span class="wl-gap lead">${money(p.now - next.now)} ahead</span>` : "";
     const day = !open ? `<span class="wl-day">Market closed</span>`
       : p.today_pct != null ? `<span class="wl-badge ${p.today_pct >= 0 ? "up" : "down"}">${p.today_pct >= 0 ? "▲" : "▼"} ${Math.abs(p.today_pct).toFixed(2)}%</span>` : "";
-    return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" style="--pc:${esc(p.color)};--i:${i}">
+    return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" data-id="${esc(p.id)}" style="--pc:${esc(p.color)};--i:${i}">
       ${lead ? `<span class="wl-ribbon">Leader</span>` : ""}
       ${rankCard(p.rank)}
       <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}${trophies(p)}</div>
-        <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b></div></div>
+        <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b>${gap}</div></div>
       ${candles(p)}
       <div class="wl-val"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>${day}</div>
       ${stageView && p.weeks ? weekParts(p.weeks, m.weekNow) : ""}
@@ -305,9 +323,12 @@ export async function ladderScreen(root, params = {}) {
   clearTimers();
   const stages = await db.stages();
   const active = stages.find((s) => s.status === "active");
-  const view = params.view ?? (active ? "week" : "stage");
-  root.innerHTML = `<header class="bar"><h1>Ladder</h1></header>
+  const want = params.view ?? state.ladderView ?? (active ? "week" : "stage");
+  const view = !active && (want === "today" || want === "week") ? "stage" : want;
+  state.ladderView = view;
+  root.innerHTML = `<header class="bar"><h1>Ladder</h1><span class="fresh" data-livedot hidden></span></header>
     <div class="seg" role="group" aria-label="Choose a race">
+      <button data-v="today" aria-pressed="${view === "today"}" ${active ? "" : "disabled"}>Today</button>
       <button data-v="week" aria-pressed="${view === "week"}" ${active ? "" : "disabled"}>This week</button>
       <button data-v="stage" aria-pressed="${view === "stage"}">Stage</button>
       <button data-v="season" aria-pressed="${view === "season"}">Season</button>
@@ -323,11 +344,12 @@ export async function ladderScreen(root, params = {}) {
   if (view === "week") {
     const h = state.home ?? await refreshHome();
     week = h?.week?.n ?? 1;
-  } else {
+  } else if (view === "stage") {
     const played = stages.filter((s) => s.status !== "upcoming");
     stage = played.find((s) => String(s.id) === params.stage) ?? active ?? played.at(-1) ?? stages[0];
   }
-  const [race, weeks] = await Promise.all([db.race(stage.id, week), view === "stage" ? db.weekResults(stage.id).catch(() => []) : []]);
+  const fetchRace = () => view === "today" ? db.raceDay(stage.id) : db.race(stage.id, week);
+  const [race, weeks] = await Promise.all([fetchRace(), view === "stage" ? db.weekResults(stage.id).catch(() => []) : []]);
   if (!race) { body.innerHTML = `<div class="panel"><div class="empty"><b>No race yet</b>The ladder starts with the first stage.</div></div>`; return; }
   if (race.stage?.status === "upcoming") {
     const st0 = stages.find((s) => s.id === race.stage.id);
@@ -336,17 +358,25 @@ export async function ladderScreen(root, params = {}) {
     body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
     return;
   }
-  const m = model(race);
+  let m = model(race);
   const finished = race.stage.status === "finished" || !m.live;
-  const ends = new Date(race.ends_at);
-  const title = view === "week" ? `Week ${week}` : `Stage ${stage.number}`;
-  const span = `${dateShort(race.starts_at.slice(0, 10))} to ${dateShort(ny(race.ends_at).date)}`;
-  const closesLabel = finished ? null : `${title} closes ${ends.toLocaleDateString([], { weekday: "long" })} at ${ends.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  const ends = new Date(race.ends_at), starts = new Date(race.starts_at);
+  const nowMs = race.now ? new Date(race.now).getTime() : Date.now();
+  const notYet = view === "today" && nowMs < starts.getTime();
+  const isToday = view === "today" && ny(nowMs).date === race.day;
+  const dayName = isToday ? "Today" : new Date(race.day + "T12:00:00").toLocaleDateString([], { weekday: "long" });
+  const title = view === "today" ? dayName : view === "week" ? `Week ${week}` : `Stage ${stage.number}`;
+  const span = view === "today" ? `${dateShort(race.day)}, ${starts.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} to ${ends.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${race.early ? " (early close)" : ""}`
+    : `${dateShort(race.starts_at.slice(0, 10))} to ${dateShort(ny(race.ends_at).date)}`;
+  const what = view === "today" ? "the day" : view === "week" ? "the week" : "the stage";
+  const closesLabel = finished ? null : `${view === "today" ? "The market" : title} closes ${view === "today" ? "" : ends.toLocaleDateString([], { weekday: "long" }) + " "}at ${ends.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   const winners = weeks.filter((w) => w.rank === 1).map((w) => {
     const p = m.players.find((x) => x.id === w.player_id);
     return { week: w.week, color: p?.color ?? w.players?.color, ticker: p?.ticker ?? w.players?.display_name };
   });
   const played = stages.filter((s) => s.status !== "upcoming");
+  const line = (mm) => notYet ? `The market opens at <b>${starts.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</b> your time`
+    : finished && mm.ranked[0] && mm.players.length > 1 ? `${tick(mm.ranked[0])} ${view === "today" ? (isToday ? "won the day" : "won " + dayName) : "won " + what} with <b>${signed(mm.ranked[0].now)}</b>` : headline(mm);
 
   body.innerHTML = `
     ${view === "stage" && played.length > 1 ? `<div class="seg sub">${played.map((s) => `<button data-st="${s.id}" aria-pressed="${s.id === stage.id}">Stage ${s.number}</button>`).join("")}</div>` : ""}
@@ -354,11 +384,11 @@ export async function ladderScreen(root, params = {}) {
     <section class="exhero">
       <div class="exh-top">
         <div><h2>${title}</h2><span>${span}</span></div>
-        <div class="exh-cd"><span>${finished ? "Final" : "Closes in"}</span><b data-cd>${finished ? "Closed" : ""}</b></div>
+        <div class="exh-cd"><span>${notYet ? "Opens in" : finished ? "Final" : "Closes in"}</span><b data-cd>${finished && !notYet ? "Closed" : ""}</b></div>
       </div>
-      <p class="exh-line">${finished && m.ranked[0] ? `${tick(m.ranked[0])} won ${view === "week" ? "the week" : "the stage"} with <b>${signed(m.ranked[0].now)}</b>` : headline(m)}</p>
+      <p class="exh-line" data-line>${line(m)}</p>
       <div class="race-wrap"><div class="race-read" aria-live="polite"></div><div class="race-chart"></div></div>
-      <p class="exh-hint">Drag across the chart to replay ${view === "week" ? "the week" : "the stage"}</p>
+      <p class="exh-hint">Drag across the chart to replay ${what}</p>
     </section>
     <section class="xboard wlist ${view === "stage" ? "stagev" : ""}">${board(m, state.home?.clock?.is_open, view === "stage")}</section>
     ${invite(m.players.length)}`;
@@ -367,14 +397,46 @@ export async function ladderScreen(root, params = {}) {
   body.querySelectorAll(".wl-val b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
   body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
-  if (!finished) {
+  if (notYet) countdown(body.querySelector("[data-cd]"), starts.getTime());
+  else if (!finished) {
     const hero = body.querySelector(".exhero");
-    countdown(body.querySelector("[data-cd]"), ends.getTime(), (s) => hero.classList.toggle("photo", view === "week" && s > 0 && s <= 3600));
+    countdown(body.querySelector("[data-cd]"), ends.getTime(), (s) => hero.classList.toggle("photo", view !== "stage" && s > 0 && s <= (view === "today" ? 900 : 3600)));
   }
+  // the live dot: when the figures were last refreshed
+  const dot = root.querySelector("[data-livedot]");
+  const stamp = () => { dot.hidden = false; dot.classList.toggle("on", !!(state.clock?.is_open ?? state.home?.clock?.is_open)); dot.textContent = `${dot.classList.contains("on") ? "Live" : "Updated"} · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
+  stamp();
   // redraw on rotation or resize
   let rw = body.querySelector(".race-chart").clientWidth;
-  const ro = new ResizeObserver(() => { const c = body.querySelector(".race-chart"); if (!c) return ro.disconnect(); if (Math.abs(c.clientWidth - rw) > 8) { rw = c.clientWidth; drawRace(c, m, { winners }); } });
+  const ro = new ResizeObserver(() => { const c = body.querySelector(".race-chart"); if (!c) return ro.disconnect(); if (Math.abs(c.clientWidth - rw) > 8) { rw = c.clientWidth; drawRace(c, m, { winners, quiet: true }); } });
   ro.observe(body.querySelector(".race-chart"));
+
+  // live minute: lines extend, values tick, rows slide to their new places
+  if (!finished || notYet) state.onLive = async () => {
+    if (!document.body.contains(body)) return;
+    const r = await fetchRace().catch(() => null); if (!r || !r.players) return;
+    const old = m; m = model(r);
+    drawRace(body.querySelector(".race-chart"), m, { winners, quiet: true });
+    body.querySelector("[data-line]").innerHTML = line(m);
+    const boardEl = body.querySelector(".xboard");
+    const before = new Map([...boardEl.querySelectorAll(".wl[data-id]")].map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
+    boardEl.innerHTML = board(m, state.clock?.is_open ?? state.home?.clock?.is_open, view === "stage");
+    boardEl.classList.add("ticking");
+    for (const el of boardEl.querySelectorAll(".wl[data-id]")) {
+      const p = m.players.find((x) => String(x.id) === el.dataset.id), was = old.players.find((x) => String(x.id) === el.dataset.id);
+      const b = el.querySelector(".wl-val b[data-v]");
+      if (b && was) liveChange(b, was.now, p.now, signed);
+      const top = before.get(el.dataset.id);
+      if (top != null && !reduceMotion()) {
+        const dy = top - el.getBoundingClientRect().top;
+        if (Math.abs(dy) > 2) {
+          el.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)" });
+          el.classList.add("moved"); setTimeout(() => el.classList.remove("moved"), 1600);
+        }
+      }
+    }
+    stamp();
+  };
 }
 
 const PTS = [10, 7, 5, 3, 1];

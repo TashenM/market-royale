@@ -7,6 +7,8 @@ Ideas agreed for later versions. Not built yet.
 - **Stage settings that change through the season,** such as larger starting cash or extra point weight for later stages.
 - **Feed timing setting.** Trades show in the group feed 15 minutes after they fill; this could become a host setting.
 - **Vaulted: short selling.** Considered for later stages; parked for now as too advanced and risky for beginners.
+- **Discord posts** (parked, revisit later). The app posts big moments (week results, stage winners, awards, lead
+  changes) into the group's Discord channel through a Discord webhook.
 - **Risk controls** (parked). Watch how players behave in Season 1 and adjust.
 - **Long-term investor award** (vaulted).
 - **Weekly backup** (optional).

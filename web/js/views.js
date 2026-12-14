@@ -1,13 +1,13 @@
 // Screens.
 import { db } from "./data.js";
+import { CATS, COLLECTIONS, INFO, ALL } from "./catalog.js";
 import { brand, markSVG, wordmarkSVG, heroChartSVG } from "./brand.js";
 import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
 import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
-import { icon, toast, sheet, chart, countUp, burst, slider, symColor, theme } from "./ui.js";
+import { icon, toast, sheet, chart, countUp, liveChange, burst, slider, symColor, theme } from "./ui.js";
 
 export const state = { home: null, user: null, counted: false, scope: "week" };
-const POPULAR = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "SPY", "QQQ", "KO", "DIS"];
 export const TROPHY = `<svg class="tro" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v1h3v2.2a3.6 3.6 0 0 1-3.3 3.6A5.2 5.2 0 0 1 13 13.6V16h3v2.2H8V16h3v-2.4a5.2 5.2 0 0 1-3.7-3.8A3.6 3.6 0 0 1 4 6.2V4h3V3zm10 3v2.3c.9-.2 1.5-1 1.5-1.9V6H17zM7 6H5.5v.4c0 .9.6 1.7 1.5 1.9V6zM6.5 19.5h11V21h-11z"/></svg>`;
 const SWATCHES = ["#5b5bff", "#ff5f82", "#20c997", "#f2b632", "#8a4dff", "#1fa2ff", "#ff8a3d", "#d14dd6"];
 
@@ -125,10 +125,16 @@ function left(ts) {
 }
 /** Day of the trading week in New York, 0 = Monday … 4 = Friday (weekends count as Friday). */
 
-export async function home(root) {
+export async function home(root, opts = {}) {
   clearInterval(homeTimer);
   if (!state.home) root.innerHTML = `<div class="topline">${brand(30, 19)}</div><div class="arena skeleton" style="height:430px"></div>`;
-  const [h, ladder, roster] = await Promise.all([refreshHome(), db.ladder().catch(() => []), db.players().catch(() => [])]);
+  let scope = state.scope ?? "week";
+  const [h, ladder, roster, spy, day] = await Promise.all([
+    refreshHome(), db.ladder().catch(() => []), state.roster ?? db.players().catch(() => []),
+    db.prices(["SPY"]).then((r) => r[0] ?? null).catch(() => null),
+    scope === "today" ? db.raceDay().catch(() => null) : null,
+  ]);
+  state.roster = roster;
   const tickerOf = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
   const st = h.stage, a = h.account, wk = h.week;
   const top = `<div class="topline">${brand(30, 19)}${avatarBtn(h.me)}</div>`;
@@ -153,44 +159,51 @@ export async function home(root) {
     return;
   }
 
-  let scope = state.scope ?? "week";
-  const today = h.positions.reduce((s, p) => s + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
-  const invested = h.positions.reduce((s, p) => s + Number(p.value), 0);
-  const total = invested + Number(a.cash) + Number(a.reserved || 0);
+
+  // Live minute: if the screen still shows the same things, update the numbers in place.
+  const sig = [st.id, wk?.n, h.positions.map((p) => p.symbol).join(","), h.queued.map((o) => o.id).join(","), !!h.clock?.is_open].join("|");
+  const view = state.homeView;
+  if (opts.live && view && view.root === root && view.sig === sig && document.body.contains(view.el)) {
+    view.update({ h, ladder, spy, day });
+    return;
+  }
+
+  const unrealizedOf = (hh) => hh.positions.reduce((t, p) => t + Number(p.value) - Number(p.cost), 0);
+  const todayOf = (hh) => hh.positions.reduce((s, p) => s + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
+  const totalOf = (hh) => hh.positions.reduce((s, p) => s + Number(p.value), 0) + Number(hh.account.cash) + Number(hh.account.reserved || 0);
+  const posPct = (p) => p.prev_close ? ((p.price - p.prev_close) / p.prev_close) * 100 : 0;
 
   // ticker of what you hold
-  let tick = h.positions.map((p) => {
-    const ch = p.prev_close ? ((p.price - p.prev_close) / p.prev_close) * 100 : 0;
-    return `<span><b>${esc(p.symbol)}</b><em class="${tone(ch)}" style="font-style:normal">${pct(ch)}</em></span>`;
-  });
+  let tick = h.positions.map((p) => `<span><b>${esc(p.symbol)}</b><em class="${tone(posPct(p))}" style="font-style:normal">${pct(posPct(p))}</em></span>`);
   while (tick.length && tick.length < 6) tick = tick.concat(tick);
 
   // allocation
+  const total = totalOf(h);
   const parts = h.positions.map((p) => ({ k: p.symbol, v: Number(p.value), c: symColor(p.symbol) }));
   if (Number(a.cash) + Number(a.reserved || 0) > 0.5) parts.push({ k: "Cash", v: Number(a.cash) + Number(a.reserved || 0), c: "var(--ink-3)" });
 
   const topup = wk?.next_topup;
-  const unrealized = h.positions.reduce((t, p) => t + Number(p.value) - Number(p.cost), 0);
-  const realized = Number(a.earnings) - unrealized;
+  const unrealized = unrealizedOf(h), realized = Number(a.earnings) - unrealized, today = todayOf(h);
   root.classList.toggle("mkt-open", !!h.clock?.is_open);
   root.classList.toggle("mkt-closed", !h.clock?.is_open);
   root.innerHTML = `${top}
     <section class="arena">
       <div class="arena-top">
         <div class="scope" role="group" aria-label="Show earnings for">
-          <button data-scope="week" aria-pressed="${scope === "week"}">Week</button><button data-scope="stage" aria-pressed="${scope === "stage"}">Stage</button>
+          <button data-scope="today" aria-pressed="${scope === "today"}">Today</button><button data-scope="week" aria-pressed="${scope === "week"}">Week</button><button data-scope="stage" aria-pressed="${scope === "stage"}">Stage</button>
         </div>${liveBadge(h.clock)}</div>
+      ${h.clock?.is_open ? `<div class="pulse" data-pulse></div>` : ""}
       <div class="big" data-earn></div>
-      <div class="today"><span data-sub></span><span class="dotsep"></span>Today <b class="${tone(today)}">${signed(today)}</b></div>
+      <div class="today"><span data-sub></span></div>
       <div class="chart" data-curve></div>
       <div class="arena-stats">
-        <div><span>Portfolio</span><b>${money(a.equity)}</b></div>
-        <div><span>Cash</span><b>${money(a.cash)}</b>${topup ? `<em class="hint">+${money(topup.amount).replace(".00", "")} ${new Date(topup.at).toLocaleDateString([], { weekday: "short" })}</em>` : ""}</div>
-        <div><span data-ranklabel>Rank</span><b data-rank>–</b></div>
+        <div><span>Portfolio</span><b data-port>${money(a.equity)}</b></div>
+        <div><span>Cash</span><b data-cash>${money(a.cash)}</b>${topup ? `<em class="hint">+${money(topup.amount).replace(".00", "")} ${new Date(topup.at).toLocaleDateString([], { weekday: "short" })}</em>` : ""}</div>
+        <div><span data-ranklabel>Rank</span><b data-rank>–</b><em class="hint" data-gap></em></div>
       </div>
       <div class="pl-split" aria-label="Where your stage earnings come from">
-        <div><span>Realized</span><b class="${tone(realized)}">${signed(realized)}</b><small>From stocks you've sold</small></div>
-        <div><span>Unrealized</span><b class="${tone(unrealized)}">${signed(unrealized)}</b><small>On stocks you still hold</small></div>
+        <div><span>Realized</span><b class="${tone(realized)}" data-real>${signed(realized)}</b><small>From stocks you've sold</small></div>
+        <div><span>Unrealized</span><b class="${tone(unrealized)}" data-unreal>${signed(unrealized)}</b><small>On stocks you still hold</small></div>
       </div>
       <div class="weekstrip" data-week aria-label="This week's trading days">${weekCells(null)}</div>
       <p class="weeknote" data-left></p>
@@ -205,50 +218,92 @@ export async function home(root) {
         <button class="btn small danger" data-cancel="${o.id}">Cancel</button></div></li>`).join("")}</ul></section>` : ""}
 
     <section class="panel">
-      <div class="panel-h"><h2>Your money ${INFO_BTN}</h2><span class="num">${money(total)}</span></div>
+      <div class="panel-h"><h2>Your money ${INFO_BTN}</h2><span class="num" data-total>${money(total)}</span></div>
       ${parts.length ? `<div class="alloc">${parts.map((p) => `<i style="--w:${(p.v / total) * 100}%;--c:${p.c}" title="${esc(p.k)}"></i>`).join("")}</div>
         <div class="legend">${parts.slice(0, 6).map((p) => `<span style="--c:${p.c}">${esc(p.k)} ${Math.round((p.v / total) * 100)}%</span>`).join("")}</div>` : ""}
       ${h.positions.length ? `<ul class="rows" style="margin-top:8px">${h.positions.map((p) => {
         const gain = Number(p.value) - Number(p.cost), gp = Number(p.cost) ? (gain / Number(p.cost)) * 100 : 0;
-        return `<li><a class="row" href="#/stock/${esc(p.symbol)}">${tile(p.symbol)}
-          <div class="min"><div class="t1">${esc(p.symbol)}</div><div class="t2">${shares(p.qty)} shares</div></div>
-          <div><div class="r1">${money(p.value)}</div><div class="r2"><span class="chip ${tone(gain)}">${signed(gain)} ${pct(gp)}</span></div></div></a></li>`; }).join("")}</ul>`
+        return `<li><a class="row" href="#/stock/${esc(p.symbol)}" data-pos="${esc(p.symbol)}">${tile(p.symbol)}
+          <div class="min"><div class="t1">${esc(p.symbol)}<span class="pos-tick" aria-hidden="true"></span></div><div class="t2">${shares(p.qty)} shares</div></div>
+          <div><div class="r1" data-v>${money(p.value)}</div><div class="r2"><span class="chip ${tone(gain)}" data-g>${signed(gain)} ${pct(gp)}</span></div></div></a></li>`; }).join("")}</ul>`
         : `<div class="empty" style="margin-top:10px"><b>Nothing bought yet</b>You have ${money(a.cash)} to spend. Pick a stock and buy any amount from $1.</div>
            <a class="btn block" href="#/trade" style="margin-top:14px">Find a stock</a>`}
     </section>`;
 
   const earnEl = root.querySelector("[data-earn]"), subEl = root.querySelector("[data-sub]");
-  const draw = (animate) => {
-    const isWeek = scope === "week";
-    const val = Number(isWeek ? wk.earnings : a.earnings);
-    earnEl.className = `big ${tone(val)}`;
-    if (animate) countUp(earnEl, val, signed); else earnEl.textContent = signed(val);
-    subEl.innerHTML = isWeek ? `Stage <b class="${tone(a.earnings)}">${signed(a.earnings)}</b>` : `Week <b class="${tone(wk.earnings)}">${signed(wk.earnings)}</b>`;
+  let cur = { h, ladder, spy, day }, shown = null, lastPlace = null;
+  let marketDays = [];
 
-    // chart: stage curve, or this week's part of it measured from Monday
-    let curve = h.curve.map(([t, v]) => [t, Number(v)]);
-    if (isWeek) curve = [[wk.starts_at, 0], ...curve.filter(([t]) => new Date(t) >= new Date(wk.starts_at)).map(([t, v]) => [t, v - Number(wk.base)])];
-    if (curve.length < 2) curve = [[isWeek ? wk.starts_at : st.starts_on + "T14:30:00Z", 0], [new Date().toISOString(), val]];
-    else curve.push([new Date().toISOString(), val]);
+  // the market strip while open: how the whole market is doing, and how much of the session is left
+  const drawPulse = () => {
+    const el = root.querySelector("[data-pulse]"); if (!el) return;
+    const s = cur.spy, sp = s?.last && s?.prev_close ? ((s.last - s.prev_close) / s.prev_close) * 100 : null;
+    const td = marketDays.find((d) => d.day === nyToday());
+    const close = td ? new Date(td.close_at) : cur.h.clock?.next_close ? new Date(cur.h.clock.next_close) : null;
+    const open = td ? new Date(td.open_at) : null;
+    const prog = open && close ? Math.max(0, Math.min(1, (Date.now() - open) / (close - open))) : null;
+    el.innerHTML = `${sp != null ? `<span class="pl-mkt">S&amp;P 500 <b class="${tone(sp)}">${sp >= 0 ? "▲" : "▼"} ${Math.abs(sp).toFixed(2)}%</b></span>` : ""}
+      ${close ? `<span class="pl-close">Closes in <b>${left(close.toISOString())}</b></span>` : ""}
+      ${prog != null ? `<i class="pl-bar" style="--p:${(prog * 100).toFixed(1)}%" aria-hidden="true"></i>` : ""}`;
+  };
+
+  const draw = (animate, from) => {
+    const { h: hh, ladder: lad } = cur, aa = hh.account, ww = hh.week;
+    const meDay = cur.day?.players?.find((p) => p.me);
+    const val = Number(scope === "today" ? (meDay?.now ?? todayOf(hh)) : scope === "week" ? ww.earnings : aa.earnings);
+    earnEl.className = `big ${tone(val)}`;
+    if (from != null) liveChange(earnEl, from, val, signed);
+    else if (animate) countUp(earnEl, val, signed); else earnEl.textContent = signed(val);
+    shown = val;
+    subEl.innerHTML = scope === "today" ? `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b><span class="dotsep"></span>Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>`
+      : `${scope === "week" ? `Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>` : `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b>`}<span class="dotsep"></span>Today <b class="${tone(todayOf(hh))}">${signed(todayOf(hh))}</b>`;
+
+    // chart: today's line minute by minute, this week from Monday, or the whole stage
+    let curve;
+    if (scope === "today") {
+      curve = (meDay?.series ?? []).map(([t, v]) => [t, Number(v)]);
+      const t0 = cur.day?.starts_at;
+      if (t0) curve.unshift([t0, 0]);
+      if (curve.length < 2) curve = [[t0 ?? new Date(Date.now() - 3600e3).toISOString(), 0], [new Date().toISOString(), val]];
+      else if (hh.clock?.is_open) curve.push([new Date().toISOString(), val]);
+    } else {
+      curve = hh.curve.map(([t, v]) => [t, Number(v)]);
+      if (scope === "week") curve = [[ww.starts_at, 0], ...curve.filter(([t]) => new Date(t) >= new Date(ww.starts_at)).map(([t, v]) => [t, v - Number(ww.base)])];
+      if (curve.length < 2) curve = [[scope === "week" ? ww.starts_at : st.starts_on + "T14:30:00Z", 0], [new Date().toISOString(), val]];
+      else curve.push([new Date().toISOString(), val]);
+    }
     chart(root.querySelector("[data-curve]"), curve, { base: 0, color: val >= 0 ? "#3df0b0" : "#ff6b8b", height: 120 });
 
     // ranks and the race card follow the chosen scope
-    const key = isWeek ? "week_earnings" : "earnings";
-    const ranked = [...ladder].filter((r) => r[key] != null).sort((x, y) => y[key] - x[key]);
+    let ranked, key;
+    if (scope === "today" && cur.day) {
+      ranked = cur.day.players.map((p) => ({ player_id: p.id, display_name: p.name, color: p.color, is_me: p.me, v: Number(p.now) })).sort((x, y) => y.v - x.v);
+    } else {
+      key = scope === "week" ? "week_earnings" : "earnings";
+      ranked = [...lad].filter((r) => r[key] != null).map((r) => ({ ...r, v: Number(r[key]) })).sort((x, y) => y.v - x.v);
+    }
     const me = ranked.find((r) => r.is_me), i = me ? ranked.indexOf(me) : -1;
-    root.querySelector("[data-ranklabel]").textContent = isWeek ? "Week rank" : "Stage rank";
+    const above = ranked[i - 1], below = ranked[i + 1];
+    const tk = (r) => `<span class="tk" style="--pc:${esc(r.color)}">${esc(tickerOf(r.player_id) || r.display_name)}</span>`;
+    root.querySelector("[data-ranklabel]").textContent = scope === "today" ? "Today's rank" : scope === "week" ? "Week rank" : "Stage rank";
     root.querySelector("[data-rank]").innerHTML = me && ranked.length > 1 ? `${i + 1}<sup>${suffix(i + 1)}</sup> of ${ranked.length}` : me ? "1<sup>st</sup>" : "–";
+    root.querySelector("[data-gap]").innerHTML = !me || ranked.length < 2 ? ""
+      : above ? `${money(above.v - me.v)} behind ${tk(above)}` : `${money(me.v - below.v)} ahead`;
+
+    // a pop-up when a place changes during a live minute
+    if (me && lastPlace && lastPlace.scope === scope && ranked.length > 1) {
+      if (i < lastPlace.i) toast(i === 0 ? "You moved up to 1st" : `You moved up to ${ordinal(i + 1)}`);
+      else if (i > lastPlace.i && above) toast(`${tickerOf(above.player_id) || above.display_name} just passed you`);
+    }
+    lastPlace = me ? { scope, i } : null;
 
     const card = root.querySelector("[data-rankcard]");
     if (ranked.length < 2 || !me) { card.innerHTML = ""; return; }
-    const above = ranked[i - 1], below = ranked[i + 1];
-    const v = (r) => Number(r[key]);
-    const up = above ? v(above) - v(me) + 0.01 : null;      // what it takes to pass the player above
-    const down = below ? v(me) - v(below) : null;            // how far the player behind is
-    const vals = ranked.map(v), span = Math.max(20, Math.max(...vals) - Math.min(...vals));
+    const up = above ? above.v - me.v + 0.01 : null;      // what it takes to pass the player above
+    const down = below ? me.v - below.v : null;            // how far the player behind is
+    const vals = ranked.map((r) => r.v), span = Math.max(20, Math.max(...vals) - Math.min(...vals));
     const near = (gap) => Math.max(6, Math.min(100, (1 - gap / span) * 100));
-    const tk = (r) => `<span class="tk" style="--pc:${esc(r.color)}">${esc(tickerOf(r.player_id) || r.display_name)}</span>`;
-    const scopeWord = isWeek ? "this week" : "this stage";
+    const scopeWord = scope === "today" ? "today" : scope === "week" ? "this week" : "this stage";
     const title = i === 0 ? "Defend the lead" : down != null && down < up ? "Watch your back" : "Within reach";
     const close = down != null && down < Math.max(5, span * 0.15);
     const lines = [];
@@ -264,25 +319,64 @@ export async function home(root) {
     card.innerHTML = `<a class="radar ${title === "Defend the lead" ? "lead" : ""} ${close ? "close" : ""}" href="#/ladder" aria-label="${title}. Open the ladder">
       <div class="rr-hd"><b>${title}</b><span>${ordinal(i + 1)} of ${ranked.length}</span></div>${lines.join("")}</a>`;
   };
+
+  // the live minute: new figures tick in place, holdings show which way they moved
+  const update = (next) => {
+    const prev = cur; cur = { ...next, day: next.day ?? (scope === "today" ? prev.day : null) };
+    const ph = prev.h, nh = cur.h;
+    const set = (sel, from, to, fmt = money, toned = false) => {
+      const el = root.querySelector(sel); if (!el) return;
+      if (toned) el.className = tone(to);
+      liveChange(el, from, to, fmt);
+    };
+    set("[data-port]", Number(ph.account.equity), Number(nh.account.equity));
+    set("[data-cash]", Number(ph.account.cash), Number(nh.account.cash));
+    set("[data-total]", totalOf(ph), totalOf(nh));
+    const pu = unrealizedOf(ph), nu = unrealizedOf(nh);
+    set("[data-unreal]", pu, nu, signed, true);
+    set("[data-real]", Number(ph.account.earnings) - pu, Number(nh.account.earnings) - nu, signed, true);
+    for (const p of nh.positions) {
+      const row = root.querySelector(`[data-pos="${CSS.escape(p.symbol)}"]`); if (!row) continue;
+      const old = ph.positions.find((x) => x.symbol === p.symbol);
+      liveChange(row.querySelector("[data-v]"), old ? Number(old.value) : null, Number(p.value), money);
+      const gain = Number(p.value) - Number(p.cost), gp = Number(p.cost) ? (gain / Number(p.cost)) * 100 : 0;
+      const g = row.querySelector("[data-g]"); g.className = `chip ${tone(gain)}`; g.textContent = `${signed(gain)} ${pct(gp)}`;
+      const t = row.querySelector(".pos-tick"), d = old ? Number(p.price) - Number(old.price) : 0;
+      if (Math.abs(d) > 0.0001) { t.textContent = d > 0 ? "▲" : "▼"; t.className = `pos-tick show ${d > 0 ? "up" : "down"}`; }
+    }
+    draw(false, shown);
+    drawPulse();
+  };
+
   const leftEl = root.querySelector("[data-left]");
   const tickLeft = () => {
     leftEl.textContent = new Date(wk.ends_at) > Date.now()
       ? `Week ${wk.n} closes in ${left(wk.ends_at)}, ${new Date(wk.ends_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
       : `Week ${wk.n} is closed. Trading opens ${whenOpens(h.clock?.next_open)}.`;
+    drawPulse();
   };
   // the week, Monday to Sunday, from the official trading calendar
   const mon = nyMonday();
   db.marketDays(mon, addDays(mon, 6)).then((days) => {
+    marketDays = days;
     const el = root.querySelector("[data-week]"); if (el) el.innerHTML = weekCells(days);
+    drawPulse();
   }).catch(() => {});
   tickLeft(); homeTimer = setInterval(() => { if (!document.body.contains(leftEl)) return clearInterval(homeTimer); tickLeft(); }, 30000);
 
-  draw(!state.counted); state.counted = true;
-  root.querySelectorAll("[data-scope]").forEach((b) => b.onclick = () => {
+  // a live refresh that had to rebuild the screen still ticks from the figure shown before
+  draw(!state.counted && !opts.live, opts.live ? state.homeShown : null); state.counted = true;
+  root.querySelectorAll("[data-scope]").forEach((b) => b.onclick = async () => {
     scope = state.scope = b.dataset.scope;
     root.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    if (scope === "today" && !cur.day) cur.day = await db.raceDay().catch(() => null);
+    lastPlace = null;
     draw(true);
   });
+
+  state.homeView = { root, sig, el: root.querySelector(".arena"), update: (n) => { update(n); state.homeShown = shown; } };
+  state.homeShown = shown;
+  state.onLive = () => home(root, { live: true });
 
   bindAvatar(root, h.me);
   root.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => {
@@ -304,52 +398,140 @@ export async function home(root) {
 }
 
 /* ───────────────────────── trade (search) ───────────────────────── */
-export async function trade(root) {
-  root.innerHTML = `<header class="bar"><h1>Trade</h1></header>
-    <div class="search">${icon.search}<input type="search" placeholder="Search a company or ticker" aria-label="Search stocks" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+const RECENT_KEY = "mr.recent";
+const recentList = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; } };
+const remember = (sym) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([sym, ...recentList().filter((s) => s !== sym)].slice(0, 8))); } catch { /* fine */ } };
+const FILTERS = [
+  { id: "big", name: "Big today", note: "The biggest moves today, up or down" },
+  { id: "cheap", name: "Under $20", note: "A share costs less than $20 (you can still buy any amount from $1)" },
+  { id: "calm", name: "Calm today", note: "Barely moving today" },
+];
+
+export async function trade(root, params = {}) {
+  // a fresh visit opens on the main page; coming back from a stock page keeps your place
+  if (!params.keep && !(state.prevRoute ?? "").startsWith("#/stock/")) state.tradeView = { kind: "home" };
+  const view = state.tradeView ?? { kind: "home" };
+  state.tradeView = view;
+  if (params.keep) window.scrollTo(0, 0);
+  const isHome = view.kind === "home";
+  const title = view.kind === "cat" ? CATS.find((c) => c.id === view.id)?.name
+    : view.kind === "col" ? COLLECTIONS.find((c) => c.name === view.id)?.name
+    : view.kind === "filter" ? FILTERS.find((f) => f.id === view.id)?.name : "Trade";
+  root.innerHTML = `<header class="bar">${isHome ? "" : `<button class="back" aria-label="Back to Trade">${icon.back}</button>`}<h1>${esc(title ?? "Trade")}</h1></header>
+    ${isHome ? `<div class="search">${icon.search}<input type="search" placeholder="Search a company, brand or ticker" aria-label="Search stocks" autocomplete="off" autocapitalize="none" spellcheck="false"></div>` : ""}
     <div class="results"></div>`;
+  root.querySelector(".back")?.addEventListener("click", () => { state.tradeView = { kind: "home" }; trade(root, { keep: true }); });
   const input = root.querySelector("input"), out = root.querySelector(".results");
-  const list = (items, title) => `<section class="panel"><div class="panel-h"><h2>${title} ${INFO_BTN}</h2></div><ul class="rows">${items.map((a) => `
-    <li><a class="row" href="#/stock/${esc(a.symbol)}">${tile(a.symbol)}
-      <div class="min"><div class="t1">${esc(a.symbol)}</div><div class="t2">${esc(a.name)}</div></div>
-      <div data-px="${esc(a.symbol)}"></div></a></li>`).join("")}</ul></section>`;
-  const fillPrices = async (symbols) => {
+
+  // every catalog price at once (refreshed by the server every minute while the market is open)
+  let PXS = {};
+  const loadPrices = async () => {
     try {
-      const px = await db.prices(symbols);
-      for (const p of px) {
-        const el = out.querySelector(`[data-px="${p.symbol}"]`); if (!el || !p.last) continue;
-        if (Date.now() - new Date(p.updated_at) > 4 * 86400e3) continue;   // too old to show; the stock's page has the live price
-        const ch = p.prev_close ? ((p.last - p.prev_close) / p.prev_close) * 100 : null;
-        el.innerHTML = `<div class="r1">${money(p.last)}</div>${ch != null ? `<div class="r2"><span class="chip ${tone(ch)}">${pct(ch)}</span></div>` : ""}`;
-      }
+      const px = await db.prices(ALL);
+      PXS = Object.fromEntries(px.filter((p) => p.last && Date.now() - new Date(p.updated_at) < 4 * 86400e3)
+        .map((p) => [p.symbol, { last: Number(p.last), ch: p.prev_close ? ((p.last - p.prev_close) / p.prev_close) * 100 : null }]));
     } catch { /* prices are optional here */ }
   };
-  const idle = async () => {
-    const h = state.home ?? await refreshHome().catch(() => null);
-    const mine = (h?.positions ?? []).map((p) => ({ symbol: p.symbol, name: p.name ?? p.symbol }));
-    const pop = (await db.names(POPULAR)).sort((a, b) => POPULAR.indexOf(a.symbol) - POPULAR.indexOf(b.symbol)).filter((a) => !mine.some((m) => m.symbol === a.symbol));
-    out.innerHTML = (mine.length ? list(mine, "Your stocks") : "") + list(pop, "Popular");
-    fillPrices([...mine, ...pop].map((a) => a.symbol));
+  const priceCell = (sym) => {
+    const p = PXS[sym]; if (!p) return "";
+    return `<div class="r1">${money(p.last)}</div>${p.ch != null ? `<div class="r2"><span class="chip ${tone(p.ch)}">${pct(p.ch)}</span></div>` : ""}`;
   };
+  const sub = (a) => a.why ? `Matches “${esc(a.why)}” · ${esc(INFO[a.symbol]?.line ?? a.name)}`
+    : esc(INFO[a.symbol]?.line ?? (a.industry ? `${a.name} · ${a.industry}` : a.name ?? ""));
+  const row = (a) => `<li><a class="row" href="#/stock/${esc(a.symbol)}">${tile(a.symbol)}
+      <div class="min"><div class="t1">${esc(a.symbol)}</div><div class="t2">${sub(a)}</div></div>
+      <div data-px="${esc(a.symbol)}">${priceCell(a.symbol)}</div></a></li>`;
+  const list = (items, title, extra = "") => items.length ? `<section class="panel"><div class="panel-h"><h2>${title}</h2>${extra}</div><ul class="rows">${items.map(row).join("")}</ul></section>` : "";
+  const fillPrices = async (symbols) => {   // stocks outside the catalog (search results, your holdings)
+    const need = symbols.filter((s) => !PXS[s]); if (!need.length) return;
+    try {
+      for (const p of await db.prices(need)) {
+        if (!p.last || Date.now() - new Date(p.updated_at) > 4 * 86400e3) continue;
+        PXS[p.symbol] = { last: Number(p.last), ch: p.prev_close ? ((p.last - p.prev_close) / p.prev_close) * 100 : null };
+        const el = out.querySelector(`[data-px="${CSS.escape(p.symbol)}"]`); if (el) el.innerHTML = priceCell(p.symbol);
+      }
+    } catch { /* optional */ }
+  };
+  const named = (syms, extra = {}) => syms.map((s) => ({ symbol: s, name: extra[s]?.name ?? s, industry: extra[s]?.industry }));
+  const priced = () => ALL.filter((s) => PXS[s]?.ch != null);
+
+  const showHome = async () => {
+    const h = state.home ?? await refreshHome().catch(() => null);
+    const mine = (h?.positions ?? []).map((p) => p.symbol);
+    const [starred, names] = await Promise.all([db.watchlist().catch(() => []), db.names([...new Set([...mine, ...recentList()])]).catch(() => [])]);
+    const byName = Object.fromEntries(names.map((n) => [n.symbol, n]));
+    const recent = recentList().filter((s) => !mine.includes(s) && !starred.includes(s)).slice(0, 5);
+    const ups = priced().sort((x, y) => PXS[y].ch - PXS[x].ch).slice(0, 3);
+    const downs = priced().sort((x, y) => PXS[x].ch - PXS[y].ch).slice(0, 3);
+    const mover = (s) => `<a class="mv ${tone(PXS[s].ch)}" href="#/stock/${esc(s)}">${tile(s)}<b>${esc(s)}</b><span>${pct(PXS[s].ch)}</span></a>`;
+    out.innerHTML = `
+      <div class="qf" role="group" aria-label="Quick filters">${FILTERS.map((f) => `<button data-filter="${f.id}">${f.name}</button>`).join("")}</div>
+      ${ups.length ? `<section class="movers"><div class="panel-h"><h2>Today's movers ${INFO_BTN}</h2></div><div class="mv-row">${[...ups, ...downs].map(mover).join("")}</div></section>` : ""}
+      ${list(named(mine, byName), "Your stocks")}
+      ${list(named(starred, byName), "Starred")}
+      ${list(named(recent, byName), "Recently viewed")}
+      <section class="panel"><div class="panel-h"><h2>Browse</h2></div>
+        <div class="cats">${CATS.map((c) => `<button class="cat" data-cat="${c.id}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${c.groups.map((g) => g.name).slice(0, 2).join(", ")}</small></button>`).join("")}</div>
+      </section>
+      <section class="panel"><div class="panel-h"><h2>Brands you know</h2></div>
+        <div class="cols">${COLLECTIONS.map((c) => `<button class="col" data-col="${esc(c.name)}"><span aria-hidden="true">${c.icon}</span>${esc(c.name)}</button>`).join("")}</div>
+      </section>`;
+    // names for starred stocks outside what we fetched
+    const missing = starred.filter((s) => !byName[s] && !INFO[s]);
+    if (missing.length) db.names(missing).then((n) => n.forEach((x) => out.querySelectorAll(`[href="#/stock/${CSS.escape(x.symbol)}"] .t2`).forEach((el) => (el.textContent = x.name)))).catch(() => {});
+    fillPrices([...mine, ...starred, ...recent]);
+    out.querySelectorAll("[data-filter]").forEach((b) => b.onclick = () => { state.tradeView = { kind: "filter", id: b.dataset.filter }; trade(root, { keep: true }); });
+    out.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { state.tradeView = { kind: "cat", id: b.dataset.cat }; trade(root, { keep: true }); });
+    out.querySelectorAll("[data-col]").forEach((b) => b.onclick = () => { state.tradeView = { kind: "col", id: b.dataset.col }; trade(root, { keep: true }); });
+  };
+
+  const showCat = () => {
+    const c = CATS.find((x) => x.id === view.id); if (!c) return showHome();
+    out.innerHTML = c.groups.map((g) => list(g.items.map(([s]) => ({ symbol: s })), esc(g.name))).join("");
+  };
+  const showCol = () => {
+    const c = COLLECTIONS.find((x) => x.name === view.id); if (!c) return showHome();
+    out.innerHTML = list(c.symbols.map((s) => ({ symbol: s })), `${c.icon} ${esc(c.name)}`);
+  };
+  const showFilter = () => {
+    const f = FILTERS.find((x) => x.id === view.id); if (!f) return showHome();
+    let syms = priced();
+    if (f.id === "big") syms = syms.sort((x, y) => Math.abs(PXS[y].ch) - Math.abs(PXS[x].ch)).slice(0, 20);
+    if (f.id === "calm") syms = syms.sort((x, y) => Math.abs(PXS[x].ch) - Math.abs(PXS[y].ch)).slice(0, 20);
+    if (f.id === "cheap") syms = ALL.filter((s) => PXS[s] && PXS[s].last < 20).sort((x, y) => PXS[x].last - PXS[y].last);
+    out.innerHTML = `<p class="qf-note">${esc(f.note)}. From the ${ALL.length} well-known stocks in Browse.</p>` +
+      (syms.length ? list(syms.map((s) => ({ symbol: s })), f.name) : `<div class="panel"><div class="empty"><b>Nothing here right now</b>Prices load once the market has been open today.</div></div>`);
+  };
+
+  await loadPrices();
+  const show = () => view.kind === "cat" ? showCat() : view.kind === "col" ? showCol() : view.kind === "filter" ? showFilter() : showHome();
   let t;
-  input.oninput = () => {
+  if (input) input.oninput = () => {
     clearTimeout(t);
     const q = input.value;
-    if (!q.trim()) return idle();
+    if (!q.trim()) return show();
     t = setTimeout(async () => {
       const res = await db.search(q);
       if (input.value !== q) return;
-      out.innerHTML = res.length ? list(res, "Results") : `<div class="panel"><div class="empty"><b>No matches for “${esc(q)}”</b>Try the company name or its ticker, like AAPL for Apple.</div></div>`;
+      out.innerHTML = res.length ? list(res, "Results") : `<div class="panel"><div class="empty"><b>No matches for “${esc(q)}”</b>Try a company, a brand or a product, like “iPhone” or “Coke”. Or browse by category.</div></div>`;
       fillPrices(res.map((a) => a.symbol));
     }, 220);
   };
-  idle();
+  await show();
+  // live minute: prices move in place
+  state.onLive = async () => {
+    if (input?.value.trim()) return;
+    await loadPrices();
+    out.querySelectorAll("[data-px]").forEach((el) => { const s = el.dataset.px; if (PXS[s]) el.innerHTML = priceCell(s); });
+  };
 }
 
 /* ───────────────────────── stock ───────────────────────── */
 export async function stock(root, { symbol }) {
   symbol = symbol.toUpperCase();
-  root.innerHTML = `<header class="bar"><button class="back" aria-label="Back">${icon.back}</button><h1 style="font-size:22px">${esc(symbol)}</h1></header>
+  remember(symbol);
+  root.innerHTML = `<header class="bar"><button class="back" aria-label="Back">${icon.back}</button><h1 style="font-size:22px">${esc(symbol)}</h1>
+    <button class="star" aria-pressed="false" aria-label="Star ${esc(symbol)}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button></header>
     <section class="stockhead"><div class="who">${tile(symbol)}<div class="name">&nbsp;</div></div>
       <div class="px skeleton" style="width:62%;height:56px"></div><div class="chg">&nbsp;</div></section>
     <div class="chart"></div>
@@ -357,6 +539,16 @@ export async function stock(root, { symbol }) {
     <div class="more"></div>
     <div class="dock"><button class="btn alt hide" data-act="sell">Sell</button><button class="btn" data-act="buy" disabled>Buy</button></div>`;
   root.querySelector(".back").onclick = () => (history.length > 1 ? history.back() : go("#/trade"));
+  db.watchlist().then((w) => {
+    const b = root.querySelector(".star"); if (!b) return;
+    b.hidden = false; b.setAttribute("aria-pressed", String(w.includes(symbol)));
+    b.onclick = async () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", String(on));
+      try { await db.watch(symbol, on); toast(on ? `${symbol} starred` : `${symbol} unstarred`); }
+      catch (e) { b.setAttribute("aria-pressed", String(!on)); toast(e.message); }
+    };
+  }).catch(() => {});
 
   const [q, h, exits] = await Promise.all([db.quote(symbol).catch((e) => ({ error: e.message })), state.home ? Promise.resolve(state.home) : refreshHome(), db.exits(symbol).catch(() => null)]);
   const head = root.querySelector(".stockhead");
@@ -788,9 +980,22 @@ async function groupFeed(host) {
   let items;
   try { items = await db.feed(); } catch (e) { host.innerHTML = `<div class="panel"><div class="empty"><b>The feed didn't load</b>${esc(e.message)}</div></div>`; return; }
   if (!items.length) { host.innerHTML = `<div class="panel"><div class="empty"><b>No trades yet</b>Trades from everyone in the game show up here.</div></div>`; return; }
-  let lastDay = "", html = "";
-  for (const e of items) { const d = day(e.at); if (d !== lastDay) { html += `<div class="day feed-day">${d}</div>`; lastDay = d; } html += feedItem(e); }
-  host.innerHTML = `<div class="feed">${html}</div>`;
+  const paint = () => {
+    let lastDay = "", html = "";
+    for (const e of items) { const d = day(e.at); if (d !== lastDay) { html += `<div class="day feed-day">${d}</div>`; lastDay = d; } html += feedItem(e); }
+    host.innerHTML = `<div class="feed">${html}</div>`;
+  };
+  paint();
+  // live minute: new trades and reactions appear without a reload (not while a reaction picker is open)
+  state.onLive = async () => {
+    if (!document.body.contains(host) || host.querySelector(".picker:not(.hide)")) return;
+    const next = await db.feed().catch(() => null); if (!next) return;
+    const known = new Set(items.map((x) => x.key));
+    const sig = (arr) => JSON.stringify(arr.map((x) => [x.key, x.reactions]));
+    if (sig(next) === sig(items)) return;
+    items = next; paint();
+    host.querySelectorAll(".fi").forEach((el) => { if (!known.has(el.dataset.key)) el.classList.add("new"); });
+  };
 
   host.onclick = async (ev) => {
     const art = ev.target.closest(".fi"); if (!art) return;

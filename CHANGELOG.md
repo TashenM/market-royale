@@ -3,6 +3,30 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.1.0 (14 December 2026): live and easier search
+
+**Live, every minute while the market is open**
+- Prices, everyone's earnings, the dashboard, the Ladder and stop-loss/take-profit checks update every minute
+  (every 5 minutes when the market is closed). Screens update in place, no refresh needed.
+- Today's stock charts are real time (from the free IEX feed, one exchange; prices can differ from the official one
+  by a few cents). Longer ranges are unchanged.
+- Dashboard: earnings tick and flash green or red; a Today view with your line since the open; holdings show small
+  up/down arrows; your rank shows the gap ("$14 behind JDE"); pop-ups when someone passes you, when you move up, and
+  when your stop-loss or take-profit sells; a market strip with the S&P 500 today and time left in the session.
+- Ladder: a new **Today** view with the day's race minute by minute; lines extend each minute; rows slide when places
+  change; each row shows the gap to the player above; a "Biggest mover today" badge; a live marker with the time of
+  the last update. The group feed shows new trades and reactions as they come in.
+- Usage stays well within the free plans: one combined update per player per minute, two price requests a minute,
+  and Finnhub kept for opening stock pages.
+
+**Easier search**
+- Browse by category (Tech, Food and drink, Shopping, Entertainment, Cars and travel, Health, Money, Energy, Funds),
+  each with subgroups, and "Brands you know" collections (AI, Streaming, Gaming, Sneakers, Fast food and more).
+- A plain line under each well-known company ("Makes the iPhone, Mac and AirPods").
+- Search by product or brand: "iphone", "instagram", "coke", "ozempic" find the right company; "chips" or
+  "fast food" find the whole group.
+- Quick filters (Big today, Under $20, Calm today), today's movers, a star to save stocks, and recently viewed.
+
 ## 1.0.3 (14 December 2026)
 
 - **Fix: invited players didn't get a player profile.** Supabase adds the "invited" mark a moment after creating the

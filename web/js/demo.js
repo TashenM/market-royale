@@ -1,4 +1,8 @@
+import { ALL as CATALOG } from "./catalog.js";
 const PRE = location.search.includes("preseason");
+// ?live: the sample game moves every few seconds, so live updates can be previewed
+const LIVE = location.search.includes("live");
+let drift = 0, liveTicks = 0;
 const EARLY = location.search.includes("early");   // stage open, before its first trading minute
 // Sample data for previewing the app without a backend (CONFIG.demo = true).
 const ROOKIE = (() => { try { return sessionStorage.getItem("mr.preview") === "1"; } catch { return false; } })();
@@ -50,6 +54,13 @@ const PX = { AAPL: [340.68, 336.1], NVDA: [124.73, 126.4], TSLA: [342.1, 333.8],
   MSFT: [437.41, 440.2], AMZN: [247.58, 245.9], META: [638.87, 651.17], GOOGL: [268, 266.2], PLTR: [177.24, 171.9],
   NFLX: [59.35, 59.94], KO: [95.51, 96.08], COIN: [98.6, 101.2], DIS: [132.15, 133.17], QQQ: [627.3, 624.1], JPM: [302.51, 303.4] };
 
+for (const sym of CATALOG) if (!PX[sym]) {
+  let h = [...sym].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 100000;
+  const price = 8 + (h % 480) + (h % 97) / 100, move = ((h % 1300) - 650) / 10000;
+  PX[sym] = [+price.toFixed(2), +(price / (1 + move)).toFixed(2)];
+}
+const watched = ["NVDA", "KO"];
+
 const stage = { id: 1, season_id: 1, number: 1, starts_on: "2026-12-07", ends_on: "2026-12-25", starting_cash: 1000, weekly_topup: 100, points_weight: 1, status: "active" };
 const season = { id: 1, number: 0, name: "Test season", starts_on: "2026-12-07", ends_on: "2027-02-26", status: "active" };
 const MID = location.search.includes("midseason");
@@ -78,7 +89,7 @@ const ladderRows = () => {
   const rows = [
     { player_id: "p3", display_name: "Aisha", color: "#20c997", earnings: 71.4, equity: 1171.4, earnings_prev: 52.1, week_earnings: 18.2 },
     ROOKIE ? { player_id: "me", display_name: me.display_name, color: me.color, earnings: 0, equity: 1000, earnings_prev: 0, week_earnings: 0 }
-      : { player_id: "me", display_name: "Tashen", color: "#5b5bff", earnings: +(equity - deposits).toFixed(2), equity, earnings_prev: 61.0, week_earnings: +(equity - deposits - 70.11).toFixed(2) },
+      : { player_id: "me", display_name: "Tashen", color: "#5b5bff", earnings: +(equity - deposits + drift).toFixed(2), equity, earnings_prev: 61.0, week_earnings: +(equity - deposits - 70.11 + drift).toFixed(2) },
     { player_id: "p2", display_name: "Keegan", color: "#ff8a3d", earnings: 12.85, equity: 1112.85, earnings_prev: -8.2, week_earnings: 51.3 },
     { player_id: "p4", display_name: "Liam", color: "#d14dd6", earnings: -33.6, equity: 1066.4, earnings_prev: -20.4, week_earnings: -9.75 },
   ].sort((a, b) => b.earnings - a.earnings);
@@ -122,15 +133,41 @@ export const demo = {
     if (PRE) return { stage: null, me, week: null, clock: { is_open: false, next_open: "2026-12-14T14:30:00Z" }, account: null, positions: [], queued: [] };
     return {
       stage: { ...stage, week: 2, season }, me,
-      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
+      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
       clock: { is_open: !location.search.includes("closed"), next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
-      account: { cash, deposits, equity, earnings: +(equity - deposits).toFixed(2), reserved: 50 },
-      positions, queued, curve,
+      account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
+      positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),
+      queued, curve,
       ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
         week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 0, earnings: 0, next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } } } : {}),
     };
   },
   async players() { return players; },
+  live(cb) {
+    if (!LIVE) return () => {};
+    const id = setInterval(() => { liveTicks++; drift += (Math.random() - 0.35) * 9; cb({ id: 1, is_open: true, updated_at: new Date().toISOString() }); }, 6000);
+    return () => clearInterval(id);
+  },
+  async clock() { return { id: 1, is_open: !location.search.includes("closed"), updated_at: new Date().toISOString() }; },
+  async recentExits(since) {
+    return LIVE && liveTicks === 3 ? [{ symbol: "TSLA", fill_source: "stop", fill_value: 151.2, realized: -8.4, filled_at: new Date().toISOString() }] : [];
+  },
+  async watchlist() { return [...watched]; },
+  async watch(sym, on) { const i = watched.indexOf(sym); if (on && i < 0) watched.unshift(sym); if (!on && i >= 0) watched.splice(i, 1); },
+  async raceDay() {
+    await wait(150);
+    const open = Date.UTC(2026, 11, 17, 14, 30), cut = RACE_CUT + liveTicks * 60e3;
+    const shape = { me: [0.06, 7], p2: [-0.02, 11], p3: [0.03, 5], p4: [-0.05, 6] };
+    const ps = players.map((p, k) => {
+      const [slope, amp] = shape[p.id]; const series = [];
+      for (let t = open; t <= cut; t += 60e3) { const m = (t - open) / 60e3; series.push([iso(t), +(slope * m + Math.sin(m / (18 + k * 5) + k) * amp + (p.id === "me" ? drift : 0)).toFixed(2)]); }
+      const now = series.at(-1)?.[1] ?? 0;
+      return { id: p.id, name: p.display_name, color: p.color, ticker: p.ticker, me: p.id === "me", series, now, prev: null,
+        today_pct: +((now / 1100) * 100).toFixed(2), weeks: null, trophies: { day: p.id === "me" ? 2 : 0, swing: 0 } };
+    });
+    return { now: iso(cut), day: "2026-12-17", week: null, week_now: 2, stage: { id: 1, number: 1, status: "active" },
+      starts_at: iso(open), ends_at: iso(Date.UTC(2026, 11, 17, 21)), today: iso(open), players: ps.sort((a, b) => b.now - a.now) };
+  },
   async awards(id) {
     await wait(80);
     if (ROOKIE) return [];
@@ -170,7 +207,8 @@ export const demo = {
       const end1 = p.series.filter(([t]) => t < "2026-12-12").at(-1)?.[1] ?? 0;
       p.weeks = [+end1.toFixed(2), +(p.now - end1).toFixed(2), null];
     });
-    return { now: new Date(RACE_CUT).toISOString(), week_now: 2, stage: { id: 1, number: 1, status: "active" }, week,
+    ps.forEach((p) => { if (p.me) { p.now = +(p.now + drift).toFixed(2); } });
+    return { now: new Date(RACE_CUT + liveTicks * 60e3).toISOString(), week_now: 2, stage: { id: 1, number: 1, status: "active" }, week,
       starts_at: week ? "2026-12-14T14:30:00Z" : "2026-12-07T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-25T21:00:00Z",
       players: ps.sort((a, b) => b.now - a.now) };
   },
@@ -202,10 +240,15 @@ export const demo = {
   async search(q) {
     await wait(120);
     const s = q.trim().toUpperCase();
-    return Object.entries(NAMES).filter(([k, v]) => k.startsWith(s) || v.toUpperCase().includes(s)).map(([symbol, name]) => ({ symbol, name }));
+    const { catalogMatches } = await import("./catalog.js");
+    const hints = catalogMatches(q);
+    const named = Object.entries(NAMES).filter(([k, v]) => k.startsWith(s) || v.toUpperCase().includes(s)).map(([symbol, name]) => ({ symbol, name }));
+    const out = [...hints.filter((h) => h.why).map((h) => ({ symbol: h.symbol, name: NAMES[h.symbol] ?? h.symbol, why: h.why })), ...named,
+      ...hints.map((h) => ({ symbol: h.symbol, name: NAMES[h.symbol] ?? h.symbol }))];
+    return out.filter((a, i) => out.findIndex((b) => b.symbol === a.symbol) === i).slice(0, 30);
   },
-  async names(symbols) { return symbols.map((s) => ({ symbol: s, name: NAMES[s] ?? s })); },
-  async prices(symbols) { return symbols.filter((s) => PX[s]).map((s) => ({ symbol: s, last: PX[s][0], prev_close: PX[s][1] })); },
+  async names(symbols) { return symbols.map((s) => ({ symbol: s, name: NAMES[s] ?? s, industry: null })); },
+  async prices(symbols) { return symbols.filter((s) => PX[s]).map((s) => ({ symbol: s, last: PX[s][0], prev_close: PX[s][1], updated_at: new Date().toISOString() })); },
   async quote(symbol) {
     await wait();
     const [c, pc] = PX[symbol] ?? [100, 99];

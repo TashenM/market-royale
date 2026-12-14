@@ -109,13 +109,13 @@ export function spark(points, w = 240, h = 90) {
 }
 
 /** Counts a number up into el using fmt, once. */
-export function countUp(el, to, fmt, ms = 1100) {
+export function countUp(el, to, fmt, ms = 1100, from = 0) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) { el.textContent = fmt(to); return; }
   const t0 = performance.now();
   const step = (t) => {
     const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 4);
-    el.textContent = fmt(to * e);
+    el.textContent = fmt(from + (to - from) * e);
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -212,4 +212,13 @@ export function startLogos(getLogos) {
   new MutationObserver((muts) => { for (const m of muts) m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)); })
     .observe(document.body, { childList: true, subtree: true });
   scan(document);
+}
+
+/** A live value changed: tick it to the new figure and flash green or red. */
+export function liveChange(el, from, to, fmt) {
+  if (!el) return;
+  if (from == null || Math.abs(to - from) < 0.005) { el.textContent = fmt(to); return; }
+  countUp(el, to, fmt, 700, from);
+  el.classList.remove("flash-up", "flash-dn"); void el.offsetWidth;
+  el.classList.add(to > from ? "flash-up" : "flash-dn");
 }

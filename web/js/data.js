@@ -1,6 +1,7 @@
 // Data access. Talks to Supabase; with CONFIG.demo it runs on built-in sample data instead.
 import { CONFIG } from "./config.js";
 import { demo } from "./demo.js";
+import { catalogMatches, INFO } from "./catalog.js";
 
 // Preview: the master code plays the first-time experience on sample data. Nothing real is touched.
 // Sample-data preview exists only in local test builds; the live game never uses it.
@@ -55,6 +56,20 @@ export const db = useDemo ? demo : {
 
   home: async () => must(await sb.rpc("my_home")),
   race: async (stageId, week) => must(await sb.rpc("race", { p_stage: stageId ?? null, p_week: week ?? null })),
+  raceDay: async (stageId) => must(await sb.rpc("race_day", { p_stage: stageId ?? null })),
+
+  // Live: the server updates one row (the market clock) at the end of every run; we hear that one change and
+  // refresh what's on screen. One small message a minute per player.
+  live(cb) {
+    const ch = sb.channel("mr-live").on("postgres_changes", { event: "*", schema: "public", table: "market_clock" }, (p) => cb(p.new)).subscribe();
+    return () => sb.removeChannel(ch);
+  },
+  clock: async () => (must(await sb.from("market_clock").select("*").eq("id", 1)))[0] ?? null,
+  recentExits: async (since) => must(await sb.from("orders").select("symbol,fill_source,fill_value,realized,filled_at")
+    .in("fill_source", ["stop", "target"]).gt("filled_at", since).order("filled_at")),
+
+  watchlist: async () => (must(await sb.from("watchlist").select("symbol").order("added_at", { ascending: false }))).map((r) => r.symbol),
+  watch: async (symbol, on) => must(on ? await sb.from("watchlist").insert({ symbol }) : await sb.from("watchlist").delete().eq("symbol", symbol)),
   awards: async (playerId) => must(await sb.from("awards").select("kind,period,amount,stage_id").eq("player_id", playerId)),
   marketDays: async (from, to) => must(await sb.from("market_days").select("day,open_at,close_at,early").gte("day", from).lte("day", to).order("day")),
   players: async () => must(await sb.from("players").select("id,display_name,color,ticker")),
@@ -68,17 +83,23 @@ export const db = useDemo ? demo : {
     q = q.trim();
     if (!q) return [];
     const up = q.toUpperCase().replace(/[^A-Z.\-]/g, "");
-    const [bySym, byName] = await Promise.all([
-      up ? sb.from("assets").select("symbol,name").ilike("symbol", `${up}%`).order("symbol").limit(12) : { data: [] },
-      sb.from("assets").select("symbol,name").ilike("name", `%${q.replace(/[%_]/g, "")}%`).limit(20),
+    const hints = catalogMatches(q);   // "iphone" → AAPL, "chips" → the chip companies
+    const [bySym, byName, hinted] = await Promise.all([
+      up ? sb.from("assets").select("symbol,name,industry").ilike("symbol", `${up}%`).order("symbol").limit(12) : { data: [] },
+      sb.from("assets").select("symbol,name,industry").ilike("name", `%${q.replace(/[%_]/g, "")}%`).limit(20),
+      hints.length ? sb.from("assets").select("symbol,name,industry").in("symbol", hints.map((h) => h.symbol)) : { data: [] },
     ]);
+    const why = Object.fromEntries(hints.map((h) => [h.symbol, h.why]));
+    const hintRows = hints.map((h) => (hinted.data ?? []).find((a) => a.symbol === h.symbol)).filter(Boolean);
     const seen = new Set(), out = [];
     const exact = (bySym.data ?? []).filter((a) => a.symbol === up);
-    for (const a of [...exact, ...(bySym.data ?? []), ...(byName.data ?? [])]) if (!seen.has(a.symbol)) { seen.add(a.symbol); out.push(a); }
-    return out.slice(0, 25);
+    const named = (byName.data ?? []).sort((a, b) => (INFO[b.symbol] ? 1 : 0) - (INFO[a.symbol] ? 1 : 0));
+    for (const a of [...exact, ...hintRows.filter((a) => why[a.symbol]), ...(bySym.data ?? []), ...named, ...hintRows])
+      if (!seen.has(a.symbol)) { seen.add(a.symbol); out.push({ ...a, why: why[a.symbol] ?? null }); }
+    return out.slice(0, 30);
   },
   logos: async (symbols) => must(await sb.from("assets").select("symbol,logo,logo_checked").in("symbol", symbols)),
-  names: async (symbols) => must(await sb.from("assets").select("symbol,name").in("symbol", symbols)),
+  names: async (symbols) => must(await sb.from("assets").select("symbol,name,industry").in("symbol", symbols)),
   prices: async (symbols) => must(await sb.from("prices").select("*").in("symbol", symbols)),
 
   quote: (symbol) => api({ action: "quote", symbol }),
