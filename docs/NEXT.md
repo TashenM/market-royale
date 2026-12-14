@@ -44,7 +44,14 @@ who don't know what to look for.
 - **Live push to the app** (Supabase Realtime): earnings, ranks, the feed and prices update on screen as they change,
   with no refresh. The free plan covers a group this size easily.
 - Stop-loss and take-profit checks every minute instead of every 5.
-- Usage check: a 1-minute job is about 43,000 runs a month, well under the free 500,000.
+- **Usage limits (must hold):**
+  - Run every minute only while the market is open, every 5 minutes otherwise: about 16,000 runs a month (free: 500,000).
+  - Alpaca: 1–2 requests a minute, all stocks in one request (free: 200 a minute).
+  - Finnhub (free: 60 a minute, shared): stop-loss/take-profit checks move to the Alpaca prices already fetched;
+    logo lookups stay on the 5-minute schedule; Finnhub is left for players opening a stock page.
+  - Live push: one combined update per player per minute, not one message per price change. About 40,000 a month
+    (free: 2 million). Per-row updates could reach about 1.2 million, so avoid them.
+  - Earnings points every minute: about 5 MB a month (free database: 500 MB). Thin out old days if needed.
 - Not possible for free without exposing private keys in the public code: true tick-by-tick streaming.
 
 ### Dashboard
