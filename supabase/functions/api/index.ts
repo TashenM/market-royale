@@ -145,6 +145,9 @@ async function join(req: Request) {
     const taken = /already|registered|exists/i.test(error?.message ?? "");
     return reply({ error: taken ? "That email already has an account. Sign in instead." : "Couldn't create the account. Try again." }, 400);
   }
-  await admin.from("invites").update({ used_by: data.user.id, used_at: new Date().toISOString() }).eq("code", code);
+  // make sure the player profile exists before marking the code used (the database also does this by itself)
+  const made = await admin.rpc("mr_make_player", { p_user: data.user.id });
+  const used = await admin.from("invites").update({ used_by: data.user.id, used_at: new Date().toISOString() }).eq("code", code);
+  if (made.error || used.error) console.error("join", made.error?.message, used.error?.message);
   return reply({ ok: true });
 }

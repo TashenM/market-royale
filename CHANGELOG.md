@@ -3,6 +3,13 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.0.3 (14 December 2026)
+
+- **Fix: invited players didn't get a player profile.** Supabase adds the "invited" mark a moment after creating the
+  login, so the sign-up step skipped the profile, and screens like the Ladder failed with "reading 'id'". The profile
+  is now created when the mark arrives and again by the join step. The player caught by this was repaired with
+  their $1,000 and their invite code marked as used.
+
 ## 1.0.2 (13 December 2026)
 
 - The home and ladder tours no longer run on the pre-season screen (the home tour pointed "Your earnings" at the
