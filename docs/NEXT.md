@@ -37,7 +37,8 @@ who don't know what to look for.
 
 - Today: list and portfolio prices refresh every **5 minutes**, charts run about **15 minutes** behind, and the
   screen only updates when it re-renders.
-- **Prices every minute** during market hours from Alpaca's free real-time IEX feed. One request covers every stock,
+- **Prices every minute** during market hours (decided: every minute, not every 30 seconds, to match the
+  one-minute charts) from Alpaca's free real-time IEX feed. One request covers every stock,
   so data limits aren't an issue. Note: the IEX feed is one exchange, so a price can differ from the official one by
   a few cents.
 - **Charts from the same real-time feed** instead of the 15-minute-delayed one.
