@@ -65,8 +65,9 @@ const TOURS = {
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
   ],
   limit: () => [
-    { sel: ".limit .lp-price", title: "Your price", text: "The most you'll pay. Nudge it with − and +, or pick a quick option below. Now buys at the live price instead." },
-    { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price." },
+    { sel: ".limit .lp-price", title: "Your price", text: "The most you'll pay. Tap it to type a price, or nudge it with − and +." },
+    { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price. Drag the dot to move it." },
+    { sel: ".limit .lp-chips", title: "Quick picks", text: "Jump to a few percent below. Now buys at the live price instead." },
     { sel: ".limit .lp-note", title: "What happens", text: "The order waits until the stock reaches your price, or until you cancel it.", done: "Done" },
   ],
   activity: () => [

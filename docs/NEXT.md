@@ -67,6 +67,10 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   $118.49 or lower. It waits until then, or until you cancel it."). The row then reads "At a price · $118.49 or lower",
   and the slider "Slide to buy $50.00 at $118.49". A buy price must be below the live price (a sell above), otherwise
   the note says to choose Now.
+- **Setting the price, three ways:** tap the price to type it (same number pad as the amount, blinking cursor, a live
+  hint "−7.40% from the live price" or "Pick a price below $124.73", then "Use $115.50" / "Keep $118.49"); nudge it
+  with − and +; or drag the dot along the rail (light buzz as it moves). While typing, the ticket hides the amount
+  shortcuts, cash bar and protect row so everything fits on screen; they come back when done.
 - **After placing:** the ticket stamps "Waiting" with "Buys at $118.49 or lower · Until it fills or you cancel".
   Home: the list is titled "Waiting orders" when any limit is waiting; each reads "$40.00 at $118.50 or lower", with
   Cancel.
@@ -79,7 +83,8 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   - A stop-loss or take-profit added to a limit buy is measured from your limit price, not the live price.
   - Up to 20 waiting orders per player.
 - **Guide:** the ticket tour adds "Now or at a price" (the new row); the stop-loss step now points at the protect row
-  specifically. The first time the price picker opens: "Your price", "Now and yours", "What happens".
+  specifically. The first time the price picker opens: "Your price" (tap to type, or − and +), "Now and yours" (drag the
+  dot), "Quick picks", "What happens".
 
 ### Crypto (player request): decided 15 Dec, mockup reviewed on `next`
 - Crypto trades 24/7 (Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano, Avalanche, Chainlink to start), priced from

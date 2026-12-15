@@ -876,6 +876,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       view = v;
       if (v === "protect") { ensurePanel(); setTimeout(() => runSheetGuide("protect"), 100); }
       if (v === "limit") { if (!lim.on) lim.on = true; drawLimit(); setTimeout(() => runSheetGuide("limit"), 100); }
+      else if (typing) { typing = false; typed = ""; el.classList.remove("typing-price"); }
       protectEl.classList.toggle("hide", v !== "protect");
       el.querySelector(".limit").classList.toggle("hide", v !== "limit");
       el.querySelector(".panes").dataset.view = v;
@@ -891,24 +892,77 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
     };
     const cents = (v) => Math.round(v * 100) / 100;
     const stepOf = () => Math.max(0.01, cents(price * 0.0025));
+    let typing = false, typed = "";
+    const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"];
+    // ±15% across the rail, and back again (for dragging the dot)
+    const xOf = (v) => Math.max(4, Math.min(96, 50 + (((v - price) / price) * 100) * (50 / 15)));
+    const vOf = (x) => cents(price * (1 + ((x - 50) / (50 / 15)) / 100));
     function drawLimit() {
       const buy = side === "buy", L = el.querySelector(".limit");
+      el.classList.toggle("typing-price", typing);
       if (lim.on && lim.price == null) lim.price = cents(price * (buy ? 0.95 : 1.05));
-      const gap = lim.price ? ((lim.price - price) / price) * 100 : 0;
-      const wrong = lim.on && (buy ? lim.price >= price : lim.price <= price);
-      const x = (v) => Math.max(4, Math.min(96, 50 + (((v - price) / price) * 100) * (50 / 15)));   // ±15% across the rail
-      L.innerHTML = `${lim.on ? `
-        <div class="lp-price"><button data-step="-1" aria-label="Lower">−</button><b class="num">${money(lim.price)}</b><button data-step="1" aria-label="Higher">+</button></div>
-        <div class="lp-rail" aria-hidden="true"><span class="lp-zone ${buy ? "buy" : "sell"}" style="--a:${buy ? 0 : x(lim.price)}%;--b:${buy ? x(lim.price) : 100}%"></span>
-          <i class="lp-now" style="--x:${x(price)}%"><em>Now ${money(price)}</em></i><i class="lp-me" style="--x:${x(lim.price)}%"><em>${pct(gap)}</em></i></div>
-        <div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}" aria-pressed="${Math.abs(gap - p) < 0.05}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>
-        <p class="lp-note ${wrong ? "err" : ""}">${wrong ? `Set a price ${buy ? "below" : "above"} ${money(price)}. ${buy ? "To buy at today's price, choose Now." : "To sell at today's price, choose Now."}`
-          : `${buy ? "Buys" : "Sells"} only if ${esc(symbol)} ${buy ? "drops" : "rises"} to ${money(lim.price)} or ${buy ? "lower" : "higher"}. It waits until then, or until you cancel it.`}</p>`
-        : `<div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now" aria-pressed="true">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>
-          <p class="lp-note">${buy ? "Buys" : "Sells"} straight away at the live price${open ? "" : " when the market opens"}. Pick a price above to wait for it instead.</p>`}`;
-      L.querySelectorAll("[data-lim]").forEach((b) => b.onclick = () => { lim.on = b.dataset.lim === "at"; if (!lim.on) lim.price = null; navigator.vibrate?.(6); drawLimit(); draw(); });
+      const shown = typing ? Number(typed || 0) : lim.price;
+      const gap = shown ? ((shown - price) / price) * 100 : 0;
+      const wrong = lim.on && shown > 0 && (buy ? shown >= price : shown <= price);
+      const hint = !shown ? "Type the price you want" : wrong ? `Pick a price ${buy ? "below" : "above"} ${money(price)}` : `${pct(gap)} from the live price`;
+      const chips = `<div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now" aria-pressed="${!lim.on}">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}" aria-pressed="${lim.on && Math.abs(gap - p) < 0.05}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>`;
+      if (!lim.on) {
+        L.innerHTML = `${chips}<p class="lp-note">${buy ? "Buys" : "Sells"} straight away at the live price${open ? "" : " when the market opens"}. Pick a price above to wait for it instead.</p>`;
+      } else if (typing) {
+        // typing the price: same number pad as the amount
+        L.innerHTML = `<div class="lp-price typing">
+            <button class="lp-field" data-type aria-label="Your price, typing"><b class="num">$${typed ? typed.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : `<span class="ph">${lim.price.toFixed(2)}</span>`}</b><i class="caret" aria-hidden="true"></i></button></div>
+          <p class="lp-hint ${wrong ? "err" : ""}">${hint}</p>
+          <div class="keys lp-keys">${KEYS.map((k) => `<button data-pk="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? icon.del : k}</button>`).join("")}</div>
+          <button class="btn block lp-set" data-set ${!typed || (shown > 0 && !wrong) ? "" : "disabled"}>${!typed ? `Keep ${money(lim.price)}` : shown > 0 && !wrong ? `Use ${money(shown)}` : "Use this price"}</button>`;
+      } else {
+        L.innerHTML = `<div class="lp-price"><button class="lp-step" data-step="-1" aria-label="Lower">−</button>
+            <button class="lp-field" data-type aria-label="Your price ${money(lim.price)}. Tap to type"><b class="num">${money(lim.price)}</b><small>Tap to type</small></button>
+            <button class="lp-step" data-step="1" aria-label="Higher">+</button></div>
+          <div class="lp-rail" data-rail aria-hidden="true"><span class="lp-zone ${buy ? "buy" : "sell"}" style="--a:${buy ? 0 : xOf(lim.price)}%;--b:${buy ? xOf(lim.price) : 100}%"></span>
+            <i class="lp-now" style="--x:${xOf(price)}%"><em>Now ${money(price)}</em></i><i class="lp-me" style="--x:${xOf(lim.price)}%"><em>${pct(gap)}</em></i></div>
+          ${chips}
+          <p class="lp-note ${wrong ? "err" : ""}">${wrong ? `Set a price ${buy ? "below" : "above"} ${money(price)}. To ${buy ? "buy" : "sell"} at today's price, choose Now.`
+            : `${buy ? "Buys" : "Sells"} only if ${esc(symbol)} ${buy ? "drops" : "rises"} to ${money(lim.price)} or ${buy ? "lower" : "higher"}. It waits until then, or until you cancel it.`}</p>`;
+      }
+      L.querySelectorAll("[data-lim]").forEach((b) => b.onclick = () => { lim.on = false; lim.price = null; typing = false; navigator.vibrate?.(6); drawLimit(); draw(); });
+      L.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { lim.on = true; typing = false; lim.price = cents(price * (1 + Number(b.dataset.lp) / 100)); navigator.vibrate?.(6); drawLimit(); draw(); });
       L.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => { lim.price = Math.max(0.01, cents(lim.price + Number(b.dataset.step) * stepOf())); navigator.vibrate?.(3); drawLimit(); draw(); });
-      L.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { lim.on = true; lim.price = cents(price * (1 + Number(b.dataset.lp) / 100)); navigator.vibrate?.(6); drawLimit(); draw(); });
+      L.querySelector("[data-type]")?.addEventListener("click", () => {
+        if (typing) { commit(); return; }
+        typing = true; typed = ""; navigator.vibrate?.(6); drawLimit();
+      });
+      L.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => {
+        const k = b.dataset.pk;
+        if (k === "del") typed = typed.slice(0, -1);
+        else if (k === ".") { if (!typed.includes(".")) typed = (typed || "0") + "."; }
+        else if (!(typed.includes(".") && typed.split(".")[1].length >= 2) && typed.replace(".", "").length < 7) typed = typed === "0" ? k : typed + k;
+        navigator.vibrate?.(3); drawLimit();
+      });
+      L.querySelector("[data-set]")?.addEventListener("click", commit);
+      // drag the dot along the rail
+      const rail = L.querySelector("[data-rail]");
+      if (rail) rail.onpointerdown = (e) => {
+        const r = rail.getBoundingClientRect(); let lastV = lim.price;
+        const move = (ev) => {
+          const v = Math.max(0.01, vOf(((ev.clientX - r.left) / r.width) * 100));
+          if (v === lastV) return; lastV = v; lim.price = v;
+          if (Math.abs(((v - price) / price) * 100 * 4 - Math.round(((v - price) / price) * 100 * 4)) < 0.05) navigator.vibrate?.(2);
+          const me = rail.querySelector(".lp-me"), z = rail.querySelector(".lp-zone"), g = ((v - price) / price) * 100;
+          me.style.setProperty("--x", xOf(v) + "%"); me.querySelector("em").textContent = pct(g);
+          z.style.setProperty(buy ? "--b" : "--a", xOf(v) + "%");
+          L.querySelector(".lp-field b").textContent = money(v);
+          draw();
+        };
+        rail.setPointerCapture(e.pointerId); rail.classList.add("dragging"); move(e);
+        rail.onpointermove = move;
+        rail.onpointerup = rail.onpointercancel = () => { rail.onpointermove = null; rail.classList.remove("dragging"); drawLimit(); };
+      };
+      function commit() {
+        const v = cents(Number(typed || 0));
+        if (typed && v > 0 && !(buy ? v >= price : v <= price)) lim.price = v;
+        typing = false; typed = ""; navigator.vibrate?.(8); drawLimit(); draw();
+      }
     }
     const bump = () => { amountEl.classList.remove("bump"); void amountEl.offsetWidth; amountEl.classList.add("bump"); };
 
