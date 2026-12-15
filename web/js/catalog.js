@@ -114,6 +114,17 @@ export const CATS = [
   ] },
 ];
 
+// Crypto trades around the clock. Kept apart from ALL (the stocks the price job refreshes as stocks).
+export const CRYPTO_CAT = { id: "crypto", name: "Crypto", icon: "🪙", crypto: true, groups: [
+  { name: "Biggest coins", items: [
+    ["BTC", "Bitcoin, the first and biggest"], ["ETH", "Ethereum, runs apps and other tokens"],
+    ["SOL", "Solana, fast and cheap transfers"], ["XRP", "XRP, built for sending money"] ] },
+  { name: "Popular coins", items: [
+    ["DOGE", "Dogecoin, started as a joke"], ["ADA", "Cardano"], ["AVAX", "Avalanche"],
+    ["LINK", "Chainlink, brings real-world data to apps"] ] },
+] };
+export const CRYPTO = CRYPTO_CAT.groups.flatMap((g) => g.items.map(([s]) => s));
+
 export const COLLECTIONS = [
   { name: "AI", icon: "🤖", symbols: ["NVDA", "MSFT", "GOOGL", "META", "PLTR", "AMD", "SMCI", "TSM"] },
   { name: "Streaming", icon: "📺", symbols: ["NFLX", "DIS", "SPOT", "SONY"] },
@@ -158,6 +169,7 @@ export const ALIASES = {
 export const INFO = {};   // symbol → { line, cat, group }
 for (const c of CATS) for (const g of c.groups) for (const [s, line] of g.items) if (!INFO[s]) INFO[s] = { line, cat: c, group: g.name };
 export const ALL = Object.keys(INFO);
+for (const g of CRYPTO_CAT.groups) for (const [s, line] of g.items) INFO[s] = { line, cat: CRYPTO_CAT, group: g.name, crypto: true };
 
 /** Catalog matches for a typed query: product names first, then companies whose line or group fits. */
 export function catalogMatches(q) {

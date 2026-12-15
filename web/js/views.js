@@ -1,6 +1,6 @@
 // Screens.
 import { db } from "./data.js";
-import { CATS, COLLECTIONS, INFO, ALL } from "./catalog.js";
+import { CATS, COLLECTIONS, INFO, ALL, CRYPTO_CAT, CRYPTO } from "./catalog.js";
 import { brand, markSVG, wordmarkSVG, heroChartSVG } from "./brand.js";
 import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
@@ -111,8 +111,8 @@ function weekCells(days) {
     const md = days?.find((d) => d.day === date);
     const holiday = !weekend && days && !md, early = md?.early;
     const cls = [weekend ? "wkend" : holiday ? "holiday" : "trade", date < today ? "past" : date === today ? "now" : "next", early ? "early" : ""].join(" ");
-    const note = holiday ? "Closed" : early ? new Date(md.close_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : "";
-    const label = `${name} ${Number(date.slice(8))}${holiday ? ", market holiday" : weekend ? ", no trading" : early ? `, closes early at ${note}` : ""}`;
+    const note = weekend ? (i === 6 ? "Close" : "Crypto") : holiday ? "Crypto" : early ? new Date(md.close_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : "";
+    const label = `${name} ${Number(date.slice(8))}${holiday ? ", stock market holiday, crypto open" : weekend ? (i === 6 ? ", crypto only, the week closes tonight" : ", crypto only") : early ? `, stocks close early at ${note}` : ""}`;
     return `<span class="${cls}" aria-label="${label}"><b>${name}</b><i>${Number(date.slice(8))}</i>${note ? `<em>${note}</em>` : ""}</span>`;
   }).join("");
 }
@@ -195,6 +195,7 @@ export async function home(root, opts = {}) {
       ${h.clock?.is_open ? `<div class="pulse" data-pulse></div>` : ""}
       <div class="big" data-earn></div>
       <div class="today"><span data-sub></span></div>
+      <div class="split2" data-split hidden></div>
       <div class="chart" data-curve></div>
       <div class="arena-stats">
         <div><span>Portfolio</span><b data-port>${money(a.equity)}</b></div>
@@ -255,6 +256,15 @@ export async function home(root, opts = {}) {
     if (from != null) liveChange(earnEl, from, val, signed);
     else if (animate) countUp(earnEl, val, signed); else earnEl.textContent = signed(val);
     shown = val;
+    // the same total, broken into stocks and crypto
+    const sp = scope === "today" ? cur.day?.players?.find((p) => p.me)?.split : hh.split?.[scope];
+    const spEl = root.querySelector("[data-split]");
+    if (sp && spEl) {
+      const tot = Math.abs(sp.stocks) + Math.abs(sp.crypto) || 1;
+      spEl.hidden = false;
+      spEl.innerHTML = `<div class="sp-bar" aria-hidden="true"><i class="sp-s" style="--w:${(Math.abs(sp.stocks) / tot) * 100}%"></i><i class="sp-c" style="--w:${(Math.abs(sp.crypto) / tot) * 100}%"></i></div>
+        <div class="sp-keys"><span class="sp-k s">Stocks <b class="${tone(sp.stocks)}">${signed(sp.stocks)}</b></span><span class="sp-k c">Crypto <b class="${tone(sp.crypto)}">${signed(sp.crypto)}</b></span></div>`;
+    }
     subEl.innerHTML = scope === "today" ? `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b><span class="dotsep"></span>Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>`
       : `${scope === "week" ? `Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>` : `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b>`}<span class="dotsep"></span>Today <b class="${tone(todayOf(hh))}">${signed(todayOf(hh))}</b>`;
 
@@ -353,6 +363,7 @@ export async function home(root, opts = {}) {
     leftEl.textContent = new Date(wk.ends_at) > Date.now()
       ? `Week ${wk.n} closes in ${left(wk.ends_at)}, ${new Date(wk.ends_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
       : `Week ${wk.n} is closed. Trading opens ${whenOpens(h.clock?.next_open)}.`;
+    if (h.split && new Date(wk.ends_at) > Date.now()) leftEl.textContent = `Week ${wk.n} closes Sunday at midnight New York time (in ${left(wk.ends_at)}). Stocks stop Friday; crypto keeps going.`;
     drawPulse();
   };
   // the week, Monday to Sunday, from the official trading calendar
@@ -414,7 +425,7 @@ export async function trade(root, params = {}) {
   state.tradeView = view;
   if (params.keep) window.scrollTo(0, 0);
   const isHome = view.kind === "home";
-  const title = view.kind === "cat" ? CATS.find((c) => c.id === view.id)?.name
+  const title = view.kind === "cat" ? [...CATS, CRYPTO_CAT].find((c) => c.id === view.id)?.name
     : view.kind === "col" ? COLLECTIONS.find((c) => c.name === view.id)?.name
     : view.kind === "filter" ? FILTERS.find((f) => f.id === view.id)?.name : "Trade";
   root.innerHTML = `<header class="bar">${isHome ? "" : `<button class="back" aria-label="Back to Trade">${icon.back}</button>`}<h1>${esc(title ?? "Trade")}</h1></header>
@@ -427,7 +438,7 @@ export async function trade(root, params = {}) {
   let PXS = {};
   const loadPrices = async () => {
     try {
-      const px = await db.prices(ALL);
+      const px = await db.prices([...ALL, ...CRYPTO]);
       PXS = Object.fromEntries(px.filter((p) => p.last && Date.now() - new Date(p.updated_at) < 4 * 86400e3)
         .map((p) => [p.symbol, { last: Number(p.last), ch: p.prev_close ? ((p.last - p.prev_close) / p.prev_close) * 100 : null }]));
     } catch { /* prices are optional here */ }
@@ -439,7 +450,7 @@ export async function trade(root, params = {}) {
   const sub = (a) => a.why ? `Matches “${esc(a.why)}” · ${esc(INFO[a.symbol]?.line ?? a.name)}`
     : esc(INFO[a.symbol]?.line ?? (a.industry ? `${a.name} · ${a.industry}` : a.name ?? ""));
   const row = (a) => `<li><a class="row" href="#/stock/${esc(a.symbol)}">${tile(a.symbol)}
-      <div class="min"><div class="t1">${esc(a.symbol)}</div><div class="t2">${sub(a)}</div></div>
+      <div class="min"><div class="t1">${esc(a.symbol)}${INFO[a.symbol]?.crypto ? `<span class="tag247">24/7</span>` : ""}</div><div class="t2">${sub(a)}</div></div>
       <div data-px="${esc(a.symbol)}">${priceCell(a.symbol)}</div></a></li>`;
   const list = (items, title, extra = "") => items.length ? `<section class="panel"><div class="panel-h"><h2>${title}</h2>${extra}</div><ul class="rows">${items.map(row).join("")}</ul></section>` : "";
   const fillPrices = async (symbols) => {   // stocks outside the catalog (search results, your holdings)
@@ -471,7 +482,7 @@ export async function trade(root, params = {}) {
       ${list(named(starred, byName), "Starred")}
       ${list(named(recent, byName), "Recently viewed")}
       <section class="panel"><div class="panel-h"><h2>Browse</h2></div>
-        <div class="cats">${CATS.map((c) => `<button class="cat" data-cat="${c.id}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${c.groups.map((g) => g.name).slice(0, 2).join(", ")}</small></button>`).join("")}</div>
+        <div class="cats">${[...CATS, CRYPTO_CAT].map((c) => `<button class="cat" data-cat="${c.id}"><span class="cat-ic" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${c.crypto ? "Trades 24/7" : c.groups.map((g) => g.name).slice(0, 2).join(", ")}</small></button>`).join("")}</div>
       </section>
       <section class="panel"><div class="panel-h"><h2>Brands you know</h2></div>
         <div class="cols">${COLLECTIONS.map((c) => `<button class="col" data-col="${esc(c.name)}"><span aria-hidden="true">${c.icon}</span>${esc(c.name)}</button>`).join("")}</div>
@@ -486,8 +497,9 @@ export async function trade(root, params = {}) {
   };
 
   const showCat = () => {
-    const c = CATS.find((x) => x.id === view.id); if (!c) return showHome();
-    out.innerHTML = c.groups.map((g) => list(g.items.map(([s]) => ({ symbol: s })), esc(g.name))).join("");
+    const c = [...CATS, CRYPTO_CAT].find((x) => x.id === view.id); if (!c) return showHome();
+    out.innerHTML = (c.crypto ? `<p class="qf-note">Crypto trades 24/7, weekends included, and its price keeps moving overnight. It counts toward your total alongside stocks.</p>` : "")
+      + c.groups.map((g) => list(g.items.map(([s]) => ({ symbol: s })), esc(g.name))).join("");
   };
   const showCol = () => {
     const c = COLLECTIONS.find((x) => x.name === view.id); if (!c) return showHome();

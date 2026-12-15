@@ -38,6 +38,7 @@ const TOURS = {
   ladder: () => [
     { sel: ".race-chart", title: "The race", text: "Everyone's earnings over the week. Drag across the chart to see any moment." },
     { sel: ".xboard .wl, .xboard .xrow", title: "Rankings", text: "1st place holds the black card, 2nd platinum and 3rd gold. Trophies show awards won." },
+    { sel: ".xboard [data-brk]", title: "Breakdown", text: "Tap anyone's total to see it split into stocks and crypto, and how they're playing." },
     { sel: ".screen > .seg", title: "Today, week, stage and season", text: "Switch between today, this week, the whole stage and the season standings." },
   ],
   trade: () => [

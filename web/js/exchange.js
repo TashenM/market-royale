@@ -3,7 +3,7 @@
 //   season:       the season index, points per stage
 import { db } from "./data.js";
 import { esc, money, signed, pct, tone, dateShort } from "./fmt.js";
-import { countUp, liveChange } from "./ui.js";
+import { countUp, liveChange, sheet } from "./ui.js";
 import { state, refreshHome, inviteSheet, TROPHY } from "./views.js";
 
 let timers = [];
@@ -301,7 +301,7 @@ function board(m, open, stageView) {
       <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}${trophies(p)}</div>
         <div class="wl-sub"><b>${p.me ? "You" : esc(p.name)}</b>${gap}</div></div>
       ${candles(p)}
-      <div class="wl-val"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b>${day}</div>
+      <div class="wl-val"><button class="wl-tap" data-brk="${esc(p.id)}" aria-label="${p.me ? "Your" : esc(p.name) + "'s"} earnings breakdown"><b class="${tone(p.now)}" data-v="${p.now}">${signed(p.now)}</b></button>${day}</div>
       ${stageView && p.weeks ? weekParts(p.weeks, m.weekNow) : ""}
       ${tags.length ? `<div class="wl-tags">${tags.map((t) => `<span>${t}</span>`).join("")}</div>` : ""}
     </div>`;
@@ -394,6 +394,11 @@ export async function ladderScreen(root, params = {}) {
     ${invite(m.players.length)}`;
 
   drawRace(body.querySelector(".race-chart"), m, { winners });
+  const scopeLabel = view === "today" ? (isToday ? "Today" : dayName) : view === "week" ? `Week ${week} so far` : `Stage ${stage.number}`;
+  body.querySelector(".xboard").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-brk]"); if (!b) return;
+    const p = m.players.find((x) => String(x.id) === b.dataset.brk); if (p) breakdown(p, scopeLabel);
+  });
   body.querySelectorAll(".wl-val b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
   body.querySelector("[data-invite]")?.addEventListener("click", inviteSheet);
@@ -437,6 +442,42 @@ export async function ladderScreen(root, params = {}) {
     }
     stamp();
   };
+}
+
+/** Tap a player's total: the same number split into stocks and crypto, and how they've been playing.
+    What they hold is never shown. */
+function breakdown(p, label) {
+  const sp = p.split ?? { stocks: p.now, crypto: 0 }, st = p.stats;
+  const tot = Math.abs(sp.stocks) + Math.abs(sp.crypto) || 1;
+  const part = (k, name, v) => `<div class="bk-part ${k}">
+      <div class="bk-ph"><span class="bk-dot"></span>${name}<b class="${tone(v)}">${signed(v)}</b></div>
+      <div class="bk-track"><i style="--w:${Math.max(2, (Math.abs(v) / tot) * 100)}%"></i></div></div>`;
+  const metric = (k, v, sub = "") => `<div class="bk-m"><span>${k}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  sheet((el, close) => {
+    el.classList.add("bk-sheet");
+    el.innerHTML = `<div class="grab"></div>
+      <div class="bk-head" style="--pc:${esc(p.color)}">
+        <span class="tk">${esc(p.ticker)}</span>
+        <div><b>${p.me ? "You" : esc(p.name)}</b><small>${esc(label)}</small></div>
+      </div>
+      <div class="bk-total ${tone(p.now)}">${signed(p.now)}</div>
+      <div class="bk-split">${part("s", "Stocks", sp.stocks)}${part("c", "Crypto", sp.crypto)}</div>
+      ${st ? `<h3 class="bk-h">How ${p.me ? "you're" : "they're"} playing</h3>
+      <div class="bk-grid">
+        ${metric("Trades", st.trades)}
+        ${metric("Sold at a gain", st.sells ? `${Math.round((st.wins / st.sells) * 100)}%` : "–", st.sells ? `${st.wins} of ${st.sells} sells` : "No sells yet")}
+        ${metric("Best day", signed(st.best_day))}
+        ${metric("Best single trade", signed(st.best_trade))}
+        <div class="bk-m bk-wide"><span>Days in the green <em>${st.green_days} of ${st.daily?.length ?? st.days}</em></span>
+          <div class="bk-days">${(st.daily ?? []).map(([d, v]) => `<i class="${v > 0 ? "up" : v < 0 ? "down" : ""}" title="${esc(d)}"><b>${esc(d.slice(0, 1))}</b></i>`).join("")}</div></div>
+        <div class="bk-m bk-mix"><span>Money in</span>
+          <div class="bk-mixbar" aria-hidden="true"><i class="s" style="--w:${st.mix.stocks}%"></i><i class="c" style="--w:${st.mix.crypto}%"></i><i class="k" style="--w:${st.mix.cash}%"></i></div>
+          <small>Stocks ${st.mix.stocks}% · Crypto ${st.mix.crypto}% · Cash ${st.mix.cash}%</small></div>
+      </div>` : ""}
+      <p class="bk-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2M6 10h12v10H6z"/></svg>What ${p.me ? "you hold stays" : "they hold stays"} private.</p>
+      <button class="btn alt block" data-close>Done</button>`;
+    el.querySelector("[data-close]").onclick = close;
+  });
 }
 
 const PTS = [10, 7, 5, 3, 1];
