@@ -56,12 +56,18 @@ const TOURS = {
   deck: () => [
     { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },
     { sel: ".deck .gauge", title: "Your cash", text: "Shows how much of your cash this uses." },
-    { sel: ".deck .protect-row", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
+    { sel: ".deck .price-row", title: "Now or at a price", text: "Buy at the live price, or set a lower price and the order waits until the stock gets there." },
+    { sel: ".deck .protect-row:not(.price-row)", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
     { sel: ".deck .go", title: "Confirm", text: "Slide all the way across to place the order. If the market is closed, it goes through when the market opens.", done: "Done" },
   ],
   protect: () => [
     { sel: ".rail", title: "Set your levels", text: "Drag the red marker for your stop-loss and the green marker for your take-profit." },
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
+  ],
+  limit: () => [
+    { sel: ".limit .lp-price", title: "Your price", text: "The most you'll pay. Nudge it with − and +, or pick a quick option below. Now buys at the live price instead." },
+    { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price." },
+    { sel: ".limit .lp-note", title: "What happens", text: "The order waits until the stock reaches your price, or until you cancel it.", done: "Done" },
   ],
   activity: () => [
     { sel: ".screen > .seg", title: "Group", text: "Trades from everyone in the game. You see the amount and the result, not the stock." },

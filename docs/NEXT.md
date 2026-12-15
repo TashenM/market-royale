@@ -60,6 +60,27 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   sell at the real price when checked, never at the level you set; cash is deducted when the order is placed and
   refunded only if cancelled before it fills. The only small edge is the price-freshness window above.
 
+### Limit orders (decided 15 Dec, mockup reviewed on `next`)
+- **In the ticket:** a row above "Protect this trade" reads "Buy now · At $124.73, the live price". Tapping it swaps the
+  number pad for a price picker: your price with − and + (steps of 0.25%), a rail showing your price against the live
+  price, quick picks "Now · −2% · −5% · −10%" (sell: +2/+5/+10%) and one plain sentence ("Buys only if NVDA drops to
+  $118.49 or lower. It waits until then, or until you cancel it."). The row then reads "At a price · $118.49 or lower",
+  and the slider "Slide to buy $50.00 at $118.49". A buy price must be below the live price (a sell above), otherwise
+  the note says to choose Now.
+- **After placing:** the ticket stamps "Waiting" with "Buys at $118.49 or lower · Until it fills or you cancel".
+  Home: the list is titled "Waiting orders" when any limit is waiting; each reads "$40.00 at $118.50 or lower", with
+  Cancel.
+- **How it works:**
+  - A limit buy sets its cash aside when placed (like a waiting order now); a limit sell sets its shares aside.
+  - Checked every minute against the real-time price: stocks while the market is open, crypto around the clock. It
+    fills at the real price at that moment, which is your price or better. If a stock opens below your buy price,
+    it fills at the opening price.
+  - Waits until it fills, you cancel, or the stage ends (then cancelled and the cash or shares are freed).
+  - A stop-loss or take-profit added to a limit buy is measured from your limit price, not the live price.
+  - Up to 20 waiting orders per player.
+- **Guide:** the ticket tour adds "Now or at a price" (the new row); the stop-loss step now points at the protect row
+  specifically. The first time the price picker opens: "Your price", "Now and yours", "What happens".
+
 ### Crypto (player request): decided 15 Dec, mockup reviewed on `next`
 - Crypto trades 24/7 (Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano, Avalanche, Chainlink to start), priced from
   Alpaca's free crypto data. Overnight and weekend moves count.

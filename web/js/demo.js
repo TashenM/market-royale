@@ -88,7 +88,8 @@ const positions = [
 ].map((p) => ({ ...p, name: NAMES[p.symbol], price: PX[p.symbol][0], prev_close: PX[p.symbol][1], value: +(p.qty * PX[p.symbol][0]).toFixed(2) }));
 const invested = positions.reduce((a, p) => a + p.value, 0);
 const cash = 316.35;
-const queued = [{ id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) }];
+const queued = [{ id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) },
+  { id: 92, symbol: "NVDA", side: "buy", amount: 40, status: "queued", limit_price: 118.5, created_at: iso(now - 1800e3) }];
 const deposits = 1100;
 const equity = +(cash + invested + 50).toFixed(2);
 
@@ -279,6 +280,7 @@ export const demo = {
     await wait(600);
     const [c] = PX[symbol] ?? [100];
     if (ex.stop || ex.target) EXITS[symbol] = { symbol, stop_price: ex.stop, target_price: ex.target, ref_price: c };
+    if (ex.limit) return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 98, symbol, side: "buy", amount, status: "queued", limit_price: ex.limit } };
     return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
   },
   async sell(symbol, o) {

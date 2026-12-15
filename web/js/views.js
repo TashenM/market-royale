@@ -245,10 +245,10 @@ export async function home(root, opts = {}) {
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
     <div data-rankcard></div>
 
-    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>Waiting for the open</h2><span>${h.queued.length}</span></div>
+    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>${h.queued.some((o) => o.limit_price) ? "Waiting orders" : "Waiting for the open"}</h2><span>${h.queued.length}</span></div>
       <ul class="rows">${h.queued.map((o) => `<li><div class="row">${tile(o.symbol)}
         <div class="min"><div class="t1">${o.side === "buy" ? "Buy" : "Sell"} ${esc(o.symbol)}</div>
-          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} at the opening price</div></div>
+          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} ${o.limit_price ? `at <b>${money(o.limit_price)}</b> or ${o.side === "buy" ? "lower" : "higher"}` : "at the opening price"}</div></div>
         <button class="btn small danger" data-cancel="${o.id}">Cancel</button></div></li>`).join("")}</ul></section>` : ""}
 
     <section class="panel">
@@ -766,6 +766,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
   const cash = Number(h?.account?.cash ?? 0);
   const posValue = Number(pos?.value ?? 0);
   let side = startSide, amt = "", mode = "amount", busy = false, view = "keys", prot = { stop: null, target: null };
+  let lim = { on: false, price: null };   // a limit order: buy only at this price or lower (sell: or higher)
   const initialExits = exits ? { stop: pctOf(Number(exits.stop_price), price), target: pctOf(Number(exits.target_price), price) } : null;
 
   sheet((el, close) => {
@@ -784,6 +785,11 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       </div>
       <div class="toggle sellmode hide" role="group"><button data-m="amount" aria-pressed="true">An amount</button><button data-m="all" aria-pressed="false">Everything</button></div>
       <div class="quick"></div>
+      <button class="protect-row price-row" type="button">
+        <span class="pr-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg></span>
+        <span class="min"><b class="lr-t"></b><span class="pr-sub lr-sub"></span></span>
+        <span class="pr-state lr-state"></span><span class="pr-chev">${icon.chev ?? "›"}</span>
+      </button>
       <button class="protect-row" type="button">
         <span class="pr-ic">${SHIELD}</span>
         <span class="min"><b>Protect this trade</b><span class="pr-sub">Add a stop-loss or take-profit</span></span>
@@ -792,6 +798,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       <div class="panes">
         <div class="keys">${["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"].map((k) => `<button data-k="${k}" aria-label="${k === "del" ? "Delete" : k}">${k === "del" ? icon.del : k}</button>`).join("")}</div>
         <div class="protect hide"></div>
+        <div class="limit hide"></div>
       </div>
       <div class="go-wrap"><div class="go" data-nodrag></div></div>`;
 
@@ -811,12 +818,12 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       return n >= 1 && n <= max() + 0.004;
     };
     const drawProtect = () => {
-      const row = el.querySelector(".protect-row"), on = prot.stop != null || prot.target != null;
+      const row = el.querySelector(".protect-row:not(.price-row)"), on = prot.stop != null || prot.target != null;
       row.classList.toggle("on", on); row.classList.toggle("open", view === "protect");
-      el.querySelector(".protect-row b").textContent = on ? "Protected" : "Protect this trade";
-      el.querySelector(".pr-sub").textContent = !on ? "Add a stop-loss or take-profit"
+      el.querySelector(".protect-row:not(.price-row) b").textContent = on ? "Protected" : "Protect this trade";
+      el.querySelector(".protect-row:not(.price-row) .pr-sub").textContent = !on ? "Add a stop-loss or take-profit"
         : prot.stop != null && prot.target != null ? "Stop-loss and take-profit set" : prot.stop != null ? "Stop-loss set" : "Take-profit set";
-      el.querySelector(".pr-state").textContent = view === "protect" ? "Done" : !on ? "Off"
+      el.querySelector(".protect-row:not(.price-row) .pr-state").textContent = view === "protect" ? "Done" : !on ? "Off"
         : [prot.stopPct != null ? `${prot.stopPct}%` : null, prot.targetPct != null ? `+${prot.targetPct}%` : null].filter(Boolean).join("  ");
     };
     const draw = () => {
@@ -826,9 +833,10 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       if (all) note = `${shares(pos.qty)} shares, worth about ${money(posValue)} now.`;
       else if (n > max() + 0.004) { note = side === "buy" ? `You have ${money(cash)} to spend.` : `You own ${money(posValue)} of ${symbol}.`; err = true; }
       else if (n > 0 && n < 1) { note = "The smallest order is $1."; err = true; }
+      else if (n > 0 && lim.on && lim.price) note = `About ${Number((n / lim.price).toFixed(n / lim.price < 1 ? 4 : 3))} shares if it ${side === "buy" ? "buys" : "sells"} at ${money(lim.price)}`;
       else if (n > 0 && price) note = `About ${Number((n / price).toFixed(n / price < 1 ? 4 : 3))} shares at ${money(price)}`;
       else note = side === "buy" ? `${money(cash)} available` : `You own ${money(posValue)}`;
-      if (!open && !err && n > 0) note += `. Fills at the opening price ${whenOpens(h?.clock?.next_open)}.`;
+      if (!open && !err && n > 0 && !lim.on) note += `. Fills at the opening price ${whenOpens(h?.clock?.next_open)}.`;
       amountEl.textContent = all ? "Everything" : amt ? "$" + amt.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "$0";
       amountEl.classList.toggle("blank", !amt && !all);
       amountEl.classList.toggle("words", all);
@@ -848,27 +856,60 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       el.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
         const v = b.dataset.q;
         amt = v === "max" ? (Math.floor(cash * 100) / 100).toFixed(2) : v === "half" ? (Math.floor(posValue * 50) / 100).toFixed(2) : v;
-        if (view === "protect") showView("keys");
+        if (view !== "keys") showView("keys");
         navigator.vibrate?.(6); bump(); draw();
       });
 
       el.querySelector(".sellmode").classList.toggle("hide", side !== "sell");
-      el.querySelector(".protect-row").classList.toggle("hide", side !== "buy");
-      el.querySelector(".keys").classList.toggle("hide", all || view === "protect");
+      el.querySelector(".protect-row:not(.price-row)").classList.toggle("hide", side !== "buy");
+      el.querySelector(".keys").classList.toggle("hide", all || view !== "keys");
+      el.querySelector(".price-row").classList.toggle("hide", all);
       el.querySelector(".quick").classList.toggle("hide", all);
       if (panel && side === "buy") panel.set(n || 100);
       el.querySelector(".go").classList.toggle("off", !valid());
-      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}` : "Slide to buy")
-        : all ? `Slide to sell all ${symbol}` : valid() ? `Slide to sell ${money(n)}` : "Slide to sell";
-      drawProtect();
+      const at = lim.on && lim.price ? ` at ${money(lim.price)}` : "";
+      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}${at}` : "Slide to buy")
+        : all ? `Slide to sell all ${symbol}` : valid() ? `Slide to sell ${money(n)}${at}` : "Slide to sell";
+      drawProtect(); drawPriceRow();
     };
     const showView = (v) => {
       view = v;
       if (v === "protect") { ensurePanel(); setTimeout(() => runSheetGuide("protect"), 100); }
+      if (v === "limit") { if (!lim.on) lim.on = true; drawLimit(); setTimeout(() => runSheetGuide("limit"), 100); }
       protectEl.classList.toggle("hide", v !== "protect");
+      el.querySelector(".limit").classList.toggle("hide", v !== "limit");
       el.querySelector(".panes").dataset.view = v;
       draw();
     };
+    const drawPriceRow = () => {
+      const row = el.querySelector(".price-row"), buy = side === "buy";
+      row.classList.toggle("on", lim.on); row.classList.toggle("open", view === "limit");
+      el.querySelector(".lr-t").textContent = lim.on ? "At a price" : buy ? "Buy now" : "Sell now";
+      el.querySelector(".lr-sub").textContent = lim.on ? `${money(lim.price)} or ${buy ? "lower" : "higher"}`
+        : open ? `At ${money(price)}, the live price` : "At the opening price";
+      el.querySelector(".lr-state").textContent = view === "limit" ? "Done" : lim.on ? pct(((lim.price - price) / price) * 100) : "Now";
+    };
+    const cents = (v) => Math.round(v * 100) / 100;
+    const stepOf = () => Math.max(0.01, cents(price * 0.0025));
+    function drawLimit() {
+      const buy = side === "buy", L = el.querySelector(".limit");
+      if (lim.on && lim.price == null) lim.price = cents(price * (buy ? 0.95 : 1.05));
+      const gap = lim.price ? ((lim.price - price) / price) * 100 : 0;
+      const wrong = lim.on && (buy ? lim.price >= price : lim.price <= price);
+      const x = (v) => Math.max(4, Math.min(96, 50 + (((v - price) / price) * 100) * (50 / 15)));   // ±15% across the rail
+      L.innerHTML = `${lim.on ? `
+        <div class="lp-price"><button data-step="-1" aria-label="Lower">−</button><b class="num">${money(lim.price)}</b><button data-step="1" aria-label="Higher">+</button></div>
+        <div class="lp-rail" aria-hidden="true"><span class="lp-zone ${buy ? "buy" : "sell"}" style="--a:${buy ? 0 : x(lim.price)}%;--b:${buy ? x(lim.price) : 100}%"></span>
+          <i class="lp-now" style="--x:${x(price)}%"><em>Now ${money(price)}</em></i><i class="lp-me" style="--x:${x(lim.price)}%"><em>${pct(gap)}</em></i></div>
+        <div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}" aria-pressed="${Math.abs(gap - p) < 0.05}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>
+        <p class="lp-note ${wrong ? "err" : ""}">${wrong ? `Set a price ${buy ? "below" : "above"} ${money(price)}. ${buy ? "To buy at today's price, choose Now." : "To sell at today's price, choose Now."}`
+          : `${buy ? "Buys" : "Sells"} only if ${esc(symbol)} ${buy ? "drops" : "rises"} to ${money(lim.price)} or ${buy ? "lower" : "higher"}. It waits until then, or until you cancel it.`}</p>`
+        : `<div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now" aria-pressed="true">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>
+          <p class="lp-note">${buy ? "Buys" : "Sells"} straight away at the live price${open ? "" : " when the market opens"}. Pick a price above to wait for it instead.</p>`}`;
+      L.querySelectorAll("[data-lim]").forEach((b) => b.onclick = () => { lim.on = b.dataset.lim === "at"; if (!lim.on) lim.price = null; navigator.vibrate?.(6); drawLimit(); draw(); });
+      L.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => { lim.price = Math.max(0.01, cents(lim.price + Number(b.dataset.step) * stepOf())); navigator.vibrate?.(3); drawLimit(); draw(); });
+      L.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { lim.on = true; lim.price = cents(price * (1 + Number(b.dataset.lp) / 100)); navigator.vibrate?.(6); drawLimit(); draw(); });
+    }
     const bump = () => { amountEl.classList.remove("bump"); void amountEl.offsetWidth; amountEl.classList.add("bump"); };
 
     el.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
@@ -887,12 +928,14 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       if (side === b.dataset.side) return;
       side = b.dataset.side; amt = ""; mode = "amount";
       el.querySelectorAll("[data-side]").forEach((x) => x.setAttribute("aria-selected", x === b));
-      if (view === "protect") showView("keys");
+      if (view !== "keys") showView("keys");
+      lim = { on: false, price: null };
       navigator.vibrate?.(10); draw();
     });
     el.querySelectorAll("[data-side]").forEach((x) => x.setAttribute("aria-selected", x.dataset.side === side));
-    el.querySelector(".amount").onclick = () => view === "protect" && showView("keys");
-    el.querySelector(".protect-row").onclick = () => { navigator.vibrate?.(8); showView(view === "protect" ? "keys" : "protect"); };
+    el.querySelector(".amount").onclick = () => view !== "keys" && showView("keys");
+    el.querySelector(".price-row").onclick = () => { navigator.vibrate?.(8); showView(view === "limit" ? "keys" : "limit"); };
+    el.querySelector(".protect-row:not(.price-row)").onclick = () => { navigator.vibrate?.(8); showView(view === "protect" ? "keys" : "protect"); };
     if (initialExits && side === "buy") { ensurePanel(); prot = panel.get(); }
     if (side === "buy") runSheetGuide("deck");
 
@@ -903,7 +946,9 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       try {
         const n = Math.round(Number(amt) * 100) / 100;
         const protOn = side === "buy" && (prot.stop != null || prot.target != null);
-        const res = side === "buy" ? await db.buy(symbol, n, protOn ? { stop: prot.stop, target: prot.target } : {}) : await db.sell(symbol, mode === "all" ? { all: true } : { amount: n });
+        const limit = lim.on && lim.price ? { limit: lim.price } : {};
+        const res = side === "buy" ? await db.buy(symbol, n, { ...(protOn ? { stop: prot.stop, target: prot.target } : {}), ...limit })
+          : await db.sell(symbol, mode === "all" ? { all: true, ...limit } : { amount: n, ...limit });
         const o = res.order, filled = o.status === "filled";
         const value = filled ? o.fill_value : o.amount;
         const opensAt = res.next_open || h?.clock?.next_open;
@@ -912,16 +957,18 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
         el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
           <div class="ticket">
             <div class="tk-top">${tile(symbol)}<div><b>${filled ? (side === "buy" ? "Bought" : "Sold") : side === "buy" ? "Buy order" : "Sell order"} ${esc(symbol)}</b><span>${esc(name ?? symbol)}</span></div></div>
-            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : "Queued"}</div>
+            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : o.limit_price ? "Waiting" : "Queued"}</div>
             <div class="tk-amt">${value != null ? money(value) : "All shares"}</div>
             <div class="perf"></div>
             <dl>${filled
               ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div><div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
+              : o.limit_price ? `<div><dt>${side === "buy" ? "Buys at" : "Sells at"}</dt><dd>${money(o.limit_price)} or ${side === "buy" ? "lower" : "higher"}</dd></div><div><dt>Until</dt><dd>It fills or you cancel</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
               : `<div><dt>Fills at</dt><dd>Open price</dd></div><div><dt>When</dt><dd>${time(opensAt)}</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`}</dl>
             ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
           </div>
           <p class="done-note">${res.exits?.error ? `The buy went through, but the protection didn't: ${esc(res.exits.error)} You can add it from the stock page.`
             : filled ? (side === "buy" ? (ex ? "Added to your portfolio, with your stop-loss and take-profit set." : "Added to your portfolio.") : "The money is back in your cash.")
+            : o.limit_price ? `It ${side === "buy" ? "buys" : "sells"} as soon as ${esc(symbol)} reaches your price. You can cancel it from the home screen until then.`
             : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
           <button class="btn block">Done</button>`;
         if (filled) { burst(el.querySelector(".ticket")); navigator.vibrate?.([12, 40, 18]); }
