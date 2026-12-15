@@ -619,7 +619,8 @@ a { color: inherit; }
 
 /* 0.5: company logos on stock tiles. The letters stay underneath as the fallback. */
 .tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 18%; border-radius: inherit; opacity: 0; transition: opacity .2s; }
-.tile.has-logo { background: #fff; color: transparent; box-shadow: inset 0 0 0 1px rgba(10,14,40,.08); }
+/* once a logo loads, the ticker letters underneath must never show through (other span rules can match a tile) */
+.tile.has-logo { background: #fff; color: transparent !important; text-shadow: none !important; box-shadow: inset 0 0 0 1px rgba(10,14,40,.08); }
 .tile.has-logo > img { opacity: 1; }
 [data-theme="dark"] .tile.has-logo { box-shadow: 0 0 0 1px rgba(255,255,255,.1); }
 
@@ -1366,8 +1367,8 @@ a { color: inherit; }
 .mv-row::-webkit-scrollbar { display: none; }
 .mv { flex: none; width: 104px; scroll-snap-align: start; display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 18px;
   background: var(--surface); box-shadow: var(--raise); border: 1px solid var(--line); text-decoration: none; color: var(--ink); }
-.mv b { font-size: 15px; } .mv span { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.mv.up span { color: var(--gain); } .mv.down span { color: var(--loss); }
+.mv > b { font-size: 15px; } .mv > .mv-ch { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mv.up > .mv-ch { color: var(--gain); } .mv.down > .mv-ch { color: var(--loss); }
 .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .cat { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
   padding: 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }

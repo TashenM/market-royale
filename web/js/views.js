@@ -463,7 +463,7 @@ export async function trade(root, params = {}) {
     const recent = recentList().filter((s) => !mine.includes(s) && !starred.includes(s)).slice(0, 5);
     const ups = priced().sort((x, y) => PXS[y].ch - PXS[x].ch).slice(0, 3);
     const downs = priced().sort((x, y) => PXS[x].ch - PXS[y].ch).slice(0, 3);
-    const mover = (s) => `<a class="mv ${tone(PXS[s].ch)}" href="#/stock/${esc(s)}">${tile(s)}<b>${esc(s)}</b><span>${pct(PXS[s].ch)}</span></a>`;
+    const mover = (s) => `<a class="mv ${tone(PXS[s].ch)}" href="#/stock/${esc(s)}">${tile(s)}<b>${esc(s)}</b><span class="mv-ch">${pct(PXS[s].ch)}</span></a>`;
     out.innerHTML = `
       <div class="qf" role="group" aria-label="Quick filters">${FILTERS.map((f) => `<button data-filter="${f.id}">${f.name}</button>`).join("")}</div>
       ${ups.length ? `<section class="movers"><div class="panel-h"><h2>Today's movers ${INFO_BTN}</h2></div><div class="mv-row">${[...ups, ...downs].map(mover).join("")}</div></section>` : ""}
