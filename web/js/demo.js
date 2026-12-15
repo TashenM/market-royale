@@ -144,7 +144,7 @@ export const demo = {
     if (PRE) return { stage: null, me, week: null, clock: { is_open: false, next_open: "2026-12-14T14:30:00Z" }, account: null, positions: [], queued: [] };
     return {
       stage: { ...stage, week: 2, season }, me,
-      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: "2026-12-21T04:59:00Z", base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
+      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: "2026-12-20T22:00:00Z", base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
       clock: { is_open: !location.search.includes("closed"), next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
       positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),

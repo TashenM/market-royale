@@ -474,7 +474,6 @@ function breakdown(p, label) {
           <div class="bk-mixbar" aria-hidden="true"><i class="s" style="--w:${st.mix.stocks}%"></i><i class="c" style="--w:${st.mix.crypto}%"></i><i class="k" style="--w:${st.mix.cash}%"></i></div>
           <small>Stocks ${st.mix.stocks}% · Crypto ${st.mix.crypto}% · Cash ${st.mix.cash}%</small></div>
       </div>` : ""}
-      <p class="bk-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2M6 10h12v10H6z"/></svg>What ${p.me ? "you hold stays" : "they hold stays"} private.</p>
       <button class="btn alt block" data-close>Done</button>`;
     el.querySelector("[data-close]").onclick = close;
   });

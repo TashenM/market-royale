@@ -54,19 +54,25 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   sell at the real price when checked, never at the level you set; cash is deducted when the order is placed and
   refunded only if cancelled before it fills. The only small edge is the price-freshness window above.
 
-### Crypto (player request): decided 15 Dec, mockup on `next`
+### Crypto (player request): decided 15 Dec, mockup reviewed on `next`
 - Crypto trades 24/7 (Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano, Avalanche, Chainlink to start), priced from
   Alpaca's free crypto data. Overnight and weekend moves count.
-- **The week now closes on Sunday** at midnight New York time (Monday 07:00 in South Africa). Stocks stop Friday at
-  the close; crypto keeps moving through the weekend. Stage ends move to that Sunday too. Top-ups stay on Mondays.
+- **The week closes Sunday at midnight South Africa time** (22:00 UTC). Stocks stop Friday at the close; crypto keeps
+  moving through the weekend. Stage ends move to that Sunday too. Top-ups stay on Mondays. The line under the week
+  strip shows the close as "Sun, midnight" (in each player's own time).
 - **One total, two divisions:** every earnings figure splits into Stocks and Crypto. Dashboard: a slim two-colour bar
-  under the big number (violet stocks, amber crypto). Week strip: Saturday "Crypto", Sunday "Close".
+  under the big number (violet stocks, amber crypto).
+- **Week strip unchanged.** A small clock button at the end of the line under it opens "Trading hours": Stocks Mon–Fri
+  with open–close in your time; Crypto every day, 24 hours; Week ends Sunday, midnight; Top-ups Monday. No other text.
 - **Ladder unchanged on screen;** tap any player's total for a breakdown card: total; stocks vs crypto with bars;
   trades; share of sells at a gain; best day; best single trade; days in the green (day by day); how their money is
-  split between stocks, crypto and cash. What they hold stays hidden. The Ladder tour mentions the tap.
+  split between stocks, crypto and cash. No holdings shown.
 - **Trade tab:** a Crypto category marked "Trades 24/7", with a 24/7 tag on each coin.
+- **Awards:** crypto trades count toward Day trader and Swing trader, same rules.
+- **Guide:** welcome page 1 says "Trade real US stocks and crypto"; page 2's Week rule says Monday to Sunday. Home tour
+  adds "Stocks and crypto" (the split bar) and "Trading hours" (the clock button); the week step says stocks trade
+  Monday to Friday. Trade tour adds a Crypto step ("trade 24/7, weekends included"). Ladder tour adds the tap for a
+  breakdown. All highlights checked against the new layout.
 - Cost: the background job runs every minute all the time: about 43,000 runs a month (free limit 500,000).
-- Open questions: does crypto count toward the daily Day trader / weekly Swing trader awards (suggest yes, same
-  rules)? Close at Sunday midnight New York, or Sunday midnight South Africa time?
 
 Parked: Discord posts (see ROADMAP). Risk controls parked until real usage is observed. Backups optional.

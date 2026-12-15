@@ -111,10 +111,43 @@ function weekCells(days) {
     const md = days?.find((d) => d.day === date);
     const holiday = !weekend && days && !md, early = md?.early;
     const cls = [weekend ? "wkend" : holiday ? "holiday" : "trade", date < today ? "past" : date === today ? "now" : "next", early ? "early" : ""].join(" ");
-    const note = weekend ? (i === 6 ? "Close" : "Crypto") : holiday ? "Crypto" : early ? new Date(md.close_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : "";
-    const label = `${name} ${Number(date.slice(8))}${holiday ? ", stock market holiday, crypto open" : weekend ? (i === 6 ? ", crypto only, the week closes tonight" : ", crypto only") : early ? `, stocks close early at ${note}` : ""}`;
+    const note = holiday ? "Closed" : early ? new Date(md.close_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() : "";
+    const label = `${name} ${Number(date.slice(8))}${holiday ? ", market holiday" : weekend ? ", no trading" : early ? `, closes early at ${note}` : ""}`;
     return `<span class="${cls}" aria-label="${label}"><b>${name}</b><i>${Number(date.slice(8))}</i>${note ? `<em>${note}</em>` : ""}</span>`;
   }).join("");
+}
+
+/** "Sun, midnight" for a close at 00:00 your time, otherwise "Fri 11:00 PM". */
+function closeLabel(ts) {
+  const d = new Date(ts);
+  return d.getHours() === 0 && d.getMinutes() === 0
+    ? `${new Date(+d - 60e3).toLocaleDateString([], { weekday: "short" })}, midnight`
+    : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/** Trading hours: when stocks and crypto trade and when the week ends, in your own time. */
+function hoursSheet(days) {
+  const t = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const reg = days.find((d) => !d.early) ?? days[0];
+  const open = reg ? new Date(reg.open_at) : null, close = reg ? new Date(reg.close_at) : null;
+  // the week ends at midnight on Sunday, South Africa time (22:00 UTC), shown in your time
+  const now = new Date(), end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 22));
+  while (end.getUTCDay() !== 0 || end <= now) end.setUTCDate(end.getUTCDate() + 1);
+  const local = end;
+  const endLabel = local.getHours() === 0 && local.getMinutes() === 0
+    ? `${new Date(+local - 60e3).toLocaleDateString([], { weekday: "long" })}, midnight`
+    : `${local.toLocaleDateString([], { weekday: "long" })}, ${t(local)}`;
+  sheet((el, close_) => {
+    el.innerHTML = `<div class="grab"></div><h2 class="sheet-title">Trading hours</h2>
+      <dl class="hours">
+        <div><dt>Stocks</dt><dd>Mon–Fri${open ? `<span>${t(open)}–${t(close)}</span>` : ""}</dd></div>
+        <div><dt>Crypto</dt><dd>Every day<span>24 hours</span></dd></div>
+        <div><dt>Week ends</dt><dd>${endLabel}</dd></div>
+        <div><dt>Top-ups</dt><dd>Monday</dd></div>
+      </dl>
+      <button class="btn alt block" data-close>Done</button>`;
+    el.querySelector("[data-close]").onclick = close_;
+  });
 }
 
 /** "3d 07h", "7h 12m", "12m" until a time. */
@@ -207,7 +240,7 @@ export async function home(root, opts = {}) {
         <div><span>Unrealized</span><b class="${tone(unrealized)}" data-unreal>${signed(unrealized)}</b><small>On stocks you still hold</small></div>
       </div>
       <div class="weekstrip" data-week aria-label="This week's trading days">${weekCells(null)}</div>
-      <p class="weeknote" data-left></p>
+      <div class="weeknote-row"><p class="weeknote" data-left></p><button class="hours-btn" data-hours aria-label="Trading hours"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button></div>
     </section>
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
     <div data-rankcard></div>
@@ -361,9 +394,8 @@ export async function home(root, opts = {}) {
   const leftEl = root.querySelector("[data-left]");
   const tickLeft = () => {
     leftEl.textContent = new Date(wk.ends_at) > Date.now()
-      ? `Week ${wk.n} closes in ${left(wk.ends_at)}, ${new Date(wk.ends_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+      ? `Week ${wk.n} closes in ${left(wk.ends_at)}, ${closeLabel(wk.ends_at)}`
       : `Week ${wk.n} is closed. Trading opens ${whenOpens(h.clock?.next_open)}.`;
-    if (h.split && new Date(wk.ends_at) > Date.now()) leftEl.textContent = `Week ${wk.n} closes Sunday at midnight New York time (in ${left(wk.ends_at)}). Stocks stop Friday; crypto keeps going.`;
     drawPulse();
   };
   // the week, Monday to Sunday, from the official trading calendar
@@ -377,6 +409,7 @@ export async function home(root, opts = {}) {
 
   // a live refresh that had to rebuild the screen still ticks from the figure shown before
   draw(!state.counted && !opts.live, opts.live ? state.homeShown : null); state.counted = true;
+  root.querySelector("[data-hours]")?.addEventListener("click", () => hoursSheet(marketDays));
   root.querySelectorAll("[data-scope]").forEach((b) => b.onclick = async () => {
     scope = state.scope = b.dataset.scope;
     root.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-pressed", x === b));

@@ -30,7 +30,9 @@ function opensLine() {
 const TOURS = {
   home: () => [
     { sel: ".arena .big", title: "Your earnings", text: "How much you've made or lost from trading. Weekly top-ups aren't counted." },
-    { sel: ".weekstrip", title: "This week", text: "Each week runs Monday to Friday. Market holidays and early closes are marked here." },
+    { sel: ".split2", title: "Stocks and crypto", text: "The same total, split between stocks and crypto." },
+    { sel: ".weekstrip", title: "This week", text: "Stocks trade Monday to Friday. Market holidays and early closes are marked here." },
+    { sel: "[data-hours]", title: "Trading hours", text: "When stocks and crypto trade, and when the week ends." },
     { sel: "[data-rankcard] .radar", title: "Where you stand", text: "How much you need to move up a rank, and how close the player behind you is." },
     { sel: '.tabs a[href="#/trade"]', title: "Trade", text: "Search for a stock and buy it here." },
     { title: "You're ready", text: opensLine(), done: "Done" },
@@ -44,6 +46,7 @@ const TOURS = {
   trade: () => [
     { sel: ".search", title: "Search", text: "Type a company, a brand or a product, like “iPhone” or “Coke”." },
     { sel: ".cats", title: "Browse", text: "Not sure what to look for? Pick a category." },
+    { sel: '[data-cat="crypto"]', title: "Crypto", text: "Coins like Bitcoin trade 24/7, weekends included." },
     { sel: ".results .row, .mv-row .mv", title: "Stock details", text: "Tap a stock to see its price and chart." },
   ],
   stock: () => [
@@ -123,7 +126,7 @@ function welcome(m) {
         <section class="gw-page p1" aria-label="Welcome">
           <h1 id="gw-t">Welcome to the market, rookie</h1>
           <ul class="gw-beats">
-            <li style="--i:0"><span class="gw-ic">$</span><div><b>Trade real US stocks</b>Buy and sell shares in any US company at real market prices, with game money.</div></li>
+            <li style="--i:0"><span class="gw-ic">$</span><div><b>Trade real US stocks and crypto</b>Buy and sell shares in any US company, and crypto any time of day, at real market prices with game money.</div></li>
             <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Compete with your friends</b>Everyone starts each stage with the same $1,000. The biggest profit tops the leaderboard.</div></li>
             <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Win weeks, stages and the season</b>Every week and every stage has a winner, and stage results earn points toward the season title.</div></li>
           </ul>
@@ -139,7 +142,7 @@ function welcome(m) {
             <div class="cg-sum"><span class="cg-plus">Added together</span><span class="cg-total"><i>Stage total</i><b>+$85</b></span><span class="cg-arrow">→</span><span class="cg-pts"><i>1st place</i><b>+10 pts</b></span></div>
           </div>
           <ul class="cg-rules">
-            <li><b>Week</b>Your profit from Monday to Friday. Top-ups don't count, losses do.</li>
+            <li><b>Week</b>Your profit from Monday to Sunday. Top-ups don't count, losses do.</li>
             <li><b>Stage</b>Your 3 weeks added together. Everyone resets to $1,000 when a new stage starts.</li>
             <li><b>Season</b>Each stage pays points by place: 10, 7, 5, 3, 1. Most points after 4 stages wins.</li>
           </ul>
