@@ -47,7 +47,7 @@ const TOURS = {
     { sel: ".search", title: "Search", text: "Type a company, a brand or a product, like “iPhone” or “Coke”." },
     { sel: ".cats", title: "Browse", text: "Not sure what to look for? Pick a category." },
     { sel: '[data-cat="crypto"]', title: "Crypto", text: "Coins like Bitcoin trade 24/7, weekends included." },
-    { sel: ".results .row, .mv-row .mv", title: "Stock details", text: "Tap a stock to see its price and chart." },
+    { sel: ".results .rows .row", parts: [".tile", ".min .t1", ".min .t2"], title: "Stock details", text: "Tap a stock to see its price and chart." },
   ],
   stock: () => [
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
@@ -196,7 +196,14 @@ function coach(steps) {
       target = s.sel ? document.querySelector(s.sel) : null;
       if (target) {
         target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        await new Promise((r) => setTimeout(r, 380));
+        // wait until the scroll has settled, so the highlight is measured where the target ends up
+        let last = null;
+        for (let k = 0; k < 40; k++) {
+          await new Promise((r) => setTimeout(r, 40));
+          const t = target.getBoundingClientRect().top;
+          if (last != null && Math.abs(t - last) < 0.5 && k > 3) break;
+          last = t;
+        }
       }
       const last = i === steps.length - 1;
       inner.innerHTML = `<div class="gd-head"><b>${esc(s.title)}</b>${steps.length > 1 ? `<span>${i + 1} of ${steps.length}</span>` : ""}</div>
@@ -222,7 +229,19 @@ function coach(steps) {
         return;
       }
       ov.classList.remove("center");
-      const r = target.getBoundingClientRect();
+      // a step can highlight just some parts of its target (e.g. a stock's logo and name, not the whole row)
+      const s = steps[i], parts = s.parts ? s.parts.map((q) => target.querySelector(q)).filter(Boolean) : [];
+      // text parts are measured by the text itself, not their full-width box
+      const box = (p) => {
+        const b = p.getBoundingClientRect();
+        if (p.classList.contains("tile")) return b;
+        const rg = document.createRange(); rg.selectNodeContents(p);
+        const t = rg.getBoundingClientRect();
+        return { left: b.left, top: b.top, bottom: b.bottom, right: Math.min(b.right, t.right) };
+      };
+      const rects = parts.length ? parts.map(box) : [target.getBoundingClientRect()];
+      const r = { left: Math.min(...rects.map((x) => x.left)), top: Math.min(...rects.map((x) => x.top)) };
+      r.width = Math.max(...rects.map((x) => x.right)) - r.left; r.height = Math.max(...rects.map((x) => x.bottom)) - r.top;
       const sx = Math.max(6, r.left - pad), sy = Math.max(6, r.top - pad);
       const sw = Math.min(vw - 12, r.width + pad * 2), sh = Math.min(vh - 12, r.height + pad * 2);
       spot.style.cssText = `left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;border-radius:${Math.min(22, sh / 2)}px`;

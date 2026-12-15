@@ -1475,3 +1475,11 @@ a { color: inherit; }
 .hours dt { font-size: 15px; font-weight: 700; color: var(--ink-2); }
 .hours dd { margin: 0; font-size: 15.5px; font-weight: 800; text-align: right; }
 .hours dd span { display: block; margin-top: 2px; font-size: 13px; font-weight: 650; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* stocks closed: the stocks half dims with the rest; crypto stays lit (with a soft pulse) if you hold any */
+.screen.mkt-closed .split2 .sp-s { opacity: .35; }
+.screen.mkt-closed .split2 .sp-k.s { opacity: .55; }
+.screen.mkt-closed .split2:not(.crypto-live) .sp-c, .screen.mkt-closed .split2:not(.crypto-live) .sp-k.c { opacity: .4; }
+.screen.mkt-closed .split2.crypto-live .sp-c { box-shadow: 0 0 10px rgba(245, 165, 36, .55); }
+.screen.mkt-closed .split2.crypto-live .sp-k.c::before { animation: cryptoPulse 2.2s ease-in-out infinite; }
+@keyframes cryptoPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 165, 36, .6); } 60% { box-shadow: 0 0 0 6px rgba(245, 165, 36, 0); } }
+@media (prefers-reduced-motion: reduce) { .screen.mkt-closed .split2.crypto-live .sp-k.c::before { animation: none; } }

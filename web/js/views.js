@@ -295,6 +295,8 @@ export async function home(root, opts = {}) {
     if (sp && spEl) {
       const tot = Math.abs(sp.stocks) + Math.abs(sp.crypto) || 1;
       spEl.hidden = false;
+      // while stocks are closed, crypto keeps moving: its half stays lit if you hold any
+      spEl.classList.toggle("crypto-live", !!hh.crypto_held);
       spEl.innerHTML = `<div class="sp-bar" aria-hidden="true"><i class="sp-s" style="--w:${(Math.abs(sp.stocks) / tot) * 100}%"></i><i class="sp-c" style="--w:${(Math.abs(sp.crypto) / tot) * 100}%"></i></div>
         <div class="sp-keys"><span class="sp-k s">Stocks <b class="${tone(sp.stocks)}">${signed(sp.stocks)}</b></span><span class="sp-k c">Crypto <b class="${tone(sp.crypto)}">${signed(sp.crypto)}</b></span></div>`;
     }

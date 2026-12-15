@@ -149,6 +149,7 @@ export const demo = {
       account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
       positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),
       queued, curve,
+      crypto_held: true,
       split: { week: split("me", +(equity - deposits - 70.11 + drift).toFixed(2)), stage: split("me", +(equity - deposits + drift).toFixed(2)) },
       ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
         week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 0, earnings: 0, next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } } } : {}),

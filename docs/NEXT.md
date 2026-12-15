@@ -39,6 +39,12 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
 5. **Fill price freshness:** a live trade fills at the latest real-time price, accepted if it's up to 3 minutes old.
    On a thinly traded stock that could be slightly stale. Tighten to 90 seconds.
 
+### Guide highlight fixes (done on `next`, tested)
+- "Stock details" (Trade tour) highlighted a Today's movers card, and too loosely. It now points at the first stock in
+  the list and frames just its logo, ticker and description.
+- Every tour step now waits for the page to finish scrolling before drawing the highlight (it was measured after a
+  fixed 0.38 s, so a slow scroll could leave the box in the wrong place).
+
 ## Improvements
 
 ### Stop-loss and take-profit on a waiting order (player request)
@@ -67,6 +73,9 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
 - **Ladder unchanged on screen;** tap any player's total for a breakdown card: total; stocks vs crypto with bars;
   trades; share of sells at a gain; best day; best single trade; days in the green (day by day); how their money is
   split between stocks, crypto and cash. No holdings shown.
+- **Open/closed mood stays tied to the stock market.** No always-on crypto chip. When stocks are closed the dashboard
+  dims as now, but the crypto half of the stocks/crypto bar stays lit with a soft pulse on its dot, only if you hold
+  crypto (your total can still move overnight). Holding no crypto: fully dormant, as today. Badge text unchanged.
 - **Trade tab:** a Crypto category marked "Trades 24/7", with a 24/7 tag on each coin.
 - **Awards:** crypto trades count toward Day trader and Swing trader, same rules.
 - **Guide:** welcome page 1 says "Trade real US stocks and crypto"; page 2's Week rule says Monday to Sunday. Home tour
