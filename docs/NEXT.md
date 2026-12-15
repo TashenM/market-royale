@@ -54,15 +54,19 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   sell at the real price when checked, never at the level you set; cash is deducted when the order is placed and
   refunded only if cancelled before it fills. The only small edge is the price-freshness window above.
 
-### Crypto (player request): possible, decisions needed
-- Free data: Alpaca's free plan includes crypto prices around the clock (Bitcoin, Ethereum, Solana and roughly 20
-  others against USD), with the same keys we already use.
-- Decisions:
-  - When can crypto be traded: 24/7 (like real crypto), or only during stock-market hours (simpler, everyone trades
-    the same hours)?
-  - Do weekend price moves count? With 24/7 pricing, standings change over the weekend and at night.
-- Cost: valuing crypto around the clock means the background job runs every minute all the time (about 43,000 runs
-  a month instead of about 16,000; free limit 500,000). Fine.
-- Already available without this: IBIT (follows Bitcoin), COIN, MSTR and HOOD in the Crypto collection.
+### Crypto (player request): decided 15 Dec, mockup on `next`
+- Crypto trades 24/7 (Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano, Avalanche, Chainlink to start), priced from
+  Alpaca's free crypto data. Overnight and weekend moves count.
+- **The week now closes on Sunday** at midnight New York time (Monday 07:00 in South Africa). Stocks stop Friday at
+  the close; crypto keeps moving through the weekend. Stage ends move to that Sunday too. Top-ups stay on Mondays.
+- **One total, two divisions:** every earnings figure splits into Stocks and Crypto. Dashboard: a slim two-colour bar
+  under the big number (violet stocks, amber crypto). Week strip: Saturday "Crypto", Sunday "Close".
+- **Ladder unchanged on screen;** tap any player's total for a breakdown card: total; stocks vs crypto with bars;
+  trades; share of sells at a gain; best day; best single trade; days in the green (day by day); how their money is
+  split between stocks, crypto and cash. What they hold stays hidden. The Ladder tour mentions the tap.
+- **Trade tab:** a Crypto category marked "Trades 24/7", with a 24/7 tag on each coin.
+- Cost: the background job runs every minute all the time: about 43,000 runs a month (free limit 500,000).
+- Open questions: does crypto count toward the daily Day trader / weekly Swing trader awards (suggest yes, same
+  rules)? Close at Sunday midnight New York, or Sunday midnight South Africa time?
 
 Parked: Discord posts (see ROADMAP). Risk controls parked until real usage is observed. Backups optional.
