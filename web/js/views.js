@@ -245,10 +245,10 @@ export async function home(root, opts = {}) {
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
     <div data-rankcard></div>
 
-    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>${h.queued.some((o) => o.limit_price) ? "Waiting orders" : "Waiting for the open"}</h2><span>${h.queued.length}</span></div>
+    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>${h.queued.some((o) => o.at_price) ? "Waiting orders" : "Waiting for the open"}</h2><span>${h.queued.length}</span></div>
       <ul class="rows">${h.queued.map((o) => `<li><div class="row">${tile(o.symbol)}
         <div class="min"><div class="t1">${o.side === "buy" ? "Buy" : "Sell"} ${esc(o.symbol)}</div>
-          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} ${o.limit_price ? `at <b>${money(o.limit_price)}</b> or ${o.side === "buy" ? "lower" : "higher"}` : "at the opening price"}</div></div>
+          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} ${!o.at_price ? "at the opening price" : `at <b>${money(o.at_price)}</b> or ${o.at_dir === "down" ? "lower" : "higher"}`}</div></div>
         <button class="btn small danger" data-cancel="${o.id}">Cancel</button></div></li>`).join("")}</ul></section>` : ""}
 
     <section class="panel">
@@ -886,11 +886,23 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       const row = el.querySelector(".price-row"), buy = side === "buy";
       row.classList.toggle("on", lim.on); row.classList.toggle("open", view === "limit");
       el.querySelector(".lr-t").textContent = lim.on ? "At a price" : buy ? "Buy now" : "Sell now";
-      el.querySelector(".lr-sub").textContent = lim.on ? `${money(lim.price)} or ${buy ? "lower" : "higher"}`
+      el.querySelector(".lr-sub").textContent = lim.on ? atWords(lim.price)
         : open ? `At ${money(price)}, the live price` : "At the opening price";
       el.querySelector(".lr-state").textContent = view === "limit" ? "Done" : lim.on ? pct(((lim.price - price) / price) * 100) : "Now";
     };
     const cents = (v) => Math.round(v * 100) / 100;
+    // below the live price waits for a dip, above waits for a climb (buy or sell)
+    const dirOf = (v) => (v < price ? "down" : v > price ? "up" : "same");
+    const verb = () => (side === "buy" ? "Buys" : "Sells");
+    const atWords = (v) => `${money(v)} or ${dirOf(v) === "down" ? "lower" : "higher"}`;
+    const sentence = (v) => {
+      const d = dirOf(v), buy = side === "buy", n = esc(symbol);
+      if (d === "same") return `That's the live price. To ${buy ? "buy" : "sell"} straight away, choose Now.`;
+      const exact = (buy && d === "down") || (!buy && d === "up");   // the price or better
+      return exact
+        ? `${verb()} only if ${n} ${d === "down" ? "drops" : "rises"} to ${money(v)} or ${d === "down" ? "lower" : "higher"}. Waits until then, or until you cancel.`
+        : `${verb()} once ${n} ${d === "down" ? "drops" : "rises"} to ${money(v)}, or a little ${d === "down" ? "lower" : "higher"} on a fast move. Waits until then, or until you cancel.`;
+    };
     const stepOf = () => Math.max(0.01, cents(price * 0.0025));
     let typing = false, typed = "";
     const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"];
@@ -903,9 +915,11 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       if (lim.on && lim.price == null) lim.price = cents(price * (buy ? 0.95 : 1.05));
       const shown = typing ? Number(typed || 0) : lim.price;
       const gap = shown ? ((shown - price) / price) * 100 : 0;
-      const wrong = lim.on && shown > 0 && (buy ? shown >= price : shown <= price);
-      const hint = !shown ? "Type the price you want" : wrong ? `Pick a price ${buy ? "below" : "above"} ${money(price)}` : `${pct(gap)} from the live price`;
-      const chips = `<div class="lp-chips" role="group" aria-label="Quick prices"><button data-lim="now" aria-pressed="${!lim.on}">Now</button>${(buy ? [-2, -5, -10] : [2, 5, 10]).map((p) => `<button data-lp="${p}" aria-pressed="${lim.on && Math.abs(gap - p) < 0.05}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`).join("")}</div>`;
+      const wrong = lim.on && shown > 0 && dirOf(shown) === "same";
+      const hint = !shown ? "Type the price you want" : wrong ? "That's the live price. Choose Now to trade straight away"
+        : `${pct(gap)} from the live price · waits for a ${dirOf(shown) === "down" ? "dip" : "climb"}`;
+      const pick = (p) => `<button data-lp="${p}" aria-pressed="${lim.on && Math.abs(gap - p) < 0.05}">${p > 0 ? "+" : "−"}${Math.abs(p)}%</button>`;
+      const chips = `<div class="lp-chips" role="group" aria-label="Quick prices">${[-5, -2].map(pick).join("")}<button data-lim="now" aria-pressed="${!lim.on}">Now</button>${[2, 5].map(pick).join("")}</div>`;
       if (!lim.on) {
         L.innerHTML = `${chips}<p class="lp-note">${buy ? "Buys" : "Sells"} straight away at the live price${open ? "" : " when the market opens"}. Pick a price above to wait for it instead.</p>`;
       } else if (typing) {
@@ -919,11 +933,10 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
         L.innerHTML = `<div class="lp-price"><button class="lp-step" data-step="-1" aria-label="Lower">−</button>
             <button class="lp-field" data-type aria-label="Your price ${money(lim.price)}. Tap to type"><b class="num">${money(lim.price)}</b><small>Tap to type</small></button>
             <button class="lp-step" data-step="1" aria-label="Higher">+</button></div>
-          <div class="lp-rail" data-rail aria-hidden="true"><span class="lp-zone ${buy ? "buy" : "sell"}" style="--a:${buy ? 0 : xOf(lim.price)}%;--b:${buy ? xOf(lim.price) : 100}%"></span>
+          <div class="lp-rail" data-rail aria-hidden="true"><span class="lp-zone ${dirOf(lim.price) === "up" ? "sell" : "buy"}" style="--a:${dirOf(lim.price) === "up" ? xOf(lim.price) : 0}%;--b:${dirOf(lim.price) === "up" ? 100 : xOf(lim.price)}%"></span>
             <i class="lp-now" style="--x:${xOf(price)}%"><em>Now ${money(price)}</em></i><i class="lp-me" style="--x:${xOf(lim.price)}%"><em>${pct(gap)}</em></i></div>
           ${chips}
-          <p class="lp-note ${wrong ? "err" : ""}">${wrong ? `Set a price ${buy ? "below" : "above"} ${money(price)}. To ${buy ? "buy" : "sell"} at today's price, choose Now.`
-            : `${buy ? "Buys" : "Sells"} only if ${esc(symbol)} ${buy ? "drops" : "rises"} to ${money(lim.price)} or ${buy ? "lower" : "higher"}. It waits until then, or until you cancel it.`}</p>`;
+          <p class="lp-note ${wrong ? "err" : ""}">${sentence(lim.price)}</p>`;
       }
       L.querySelectorAll("[data-lim]").forEach((b) => b.onclick = () => { lim.on = false; lim.price = null; typing = false; navigator.vibrate?.(6); drawLimit(); draw(); });
       L.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { lim.on = true; typing = false; lim.price = cents(price * (1 + Number(b.dataset.lp) / 100)); navigator.vibrate?.(6); drawLimit(); draw(); });
@@ -950,7 +963,10 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
           if (Math.abs(((v - price) / price) * 100 * 4 - Math.round(((v - price) / price) * 100 * 4)) < 0.05) navigator.vibrate?.(2);
           const me = rail.querySelector(".lp-me"), z = rail.querySelector(".lp-zone"), g = ((v - price) / price) * 100;
           me.style.setProperty("--x", xOf(v) + "%"); me.querySelector("em").textContent = pct(g);
-          z.style.setProperty(buy ? "--b" : "--a", xOf(v) + "%");
+          const up = dirOf(v) === "up";
+          z.className = `lp-zone ${up ? "sell" : "buy"}`;
+          z.style.setProperty("--a", (up ? xOf(v) : 0) + "%"); z.style.setProperty("--b", (up ? 100 : xOf(v)) + "%");
+          L.querySelector(".lp-note").textContent = sentence(v).replace(/&amp;/g, "&");
           L.querySelector(".lp-field b").textContent = money(v);
           draw();
         };
@@ -960,7 +976,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       };
       function commit() {
         const v = cents(Number(typed || 0));
-        if (typed && v > 0 && !(buy ? v >= price : v <= price)) lim.price = v;
+        if (typed && v > 0 && dirOf(v) !== "same") lim.price = v;
         typing = false; typed = ""; navigator.vibrate?.(8); drawLimit(); draw();
       }
     }
@@ -1000,7 +1016,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       try {
         const n = Math.round(Number(amt) * 100) / 100;
         const protOn = side === "buy" && (prot.stop != null || prot.target != null);
-        const limit = lim.on && lim.price ? { limit: lim.price } : {};
+        const limit = lim.on && lim.price ? { at: lim.price, dir: dirOf(lim.price) } : {};
         const res = side === "buy" ? await db.buy(symbol, n, { ...(protOn ? { stop: prot.stop, target: prot.target } : {}), ...limit })
           : await db.sell(symbol, mode === "all" ? { all: true, ...limit } : { amount: n, ...limit });
         const o = res.order, filled = o.status === "filled";
@@ -1011,18 +1027,18 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
         el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
           <div class="ticket">
             <div class="tk-top">${tile(symbol)}<div><b>${filled ? (side === "buy" ? "Bought" : "Sold") : side === "buy" ? "Buy order" : "Sell order"} ${esc(symbol)}</b><span>${esc(name ?? symbol)}</span></div></div>
-            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : o.limit_price ? "Waiting" : "Queued"}</div>
+            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : o.at_price ? "Waiting" : "Queued"}</div>
             <div class="tk-amt">${value != null ? money(value) : "All shares"}</div>
             <div class="perf"></div>
             <dl>${filled
               ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div><div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
-              : o.limit_price ? `<div><dt>${side === "buy" ? "Buys at" : "Sells at"}</dt><dd>${money(o.limit_price)} or ${side === "buy" ? "lower" : "higher"}</dd></div><div><dt>Until</dt><dd>It fills or you cancel</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
+              : o.at_price ? `<div><dt>${side === "buy" ? "Buys" : "Sells"}</dt><dd>At ${money(o.at_price)} or ${o.at_dir === "down" ? "lower" : "higher"}</dd></div><div><dt>Until</dt><dd>It fills or you cancel</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
               : `<div><dt>Fills at</dt><dd>Open price</dd></div><div><dt>When</dt><dd>${time(opensAt)}</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`}</dl>
             ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
           </div>
           <p class="done-note">${res.exits?.error ? `The buy went through, but the protection didn't: ${esc(res.exits.error)} You can add it from the stock page.`
             : filled ? (side === "buy" ? (ex ? "Added to your portfolio, with your stop-loss and take-profit set." : "Added to your portfolio.") : "The money is back in your cash.")
-            : o.limit_price ? `It ${side === "buy" ? "buys" : "sells"} as soon as ${esc(symbol)} reaches your price. You can cancel it from the home screen until then.`
+            : o.at_price ? `It ${side === "buy" ? "buys" : "sells"} as soon as ${esc(symbol)} reaches your price. You can cancel it from the home screen until then.`
             : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
           <button class="btn block">Done</button>`;
         if (filled) { burst(el.querySelector(".ticket")); navigator.vibrate?.([12, 40, 18]); }

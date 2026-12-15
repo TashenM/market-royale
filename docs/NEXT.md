@@ -60,31 +60,35 @@ Collected 15 Dec after 1.1.0. Nothing here is live yet: ship together when the g
   sell at the real price when checked, never at the level you set; cash is deducted when the order is placed and
   refunded only if cancelled before it fills. The only small edge is the price-freshness window above.
 
-### Limit orders (decided 15 Dec, mockup reviewed on `next`)
+### Price orders: limit and "rises/drops to" (decided 15 Dec, mockup reviewed on `next`)
+- **One picker, either direction.** Players pick any price; the app works out what they mean and says it plainly:
+  - Buy below the live price (a limit): "Buys only if NVDA drops to $118.49 or lower."
+  - Buy above it (a buy stop, e.g. a breakout): "Buys once NVDA rises to $130.00, or a little higher on a fast move."
+  - Sell above (a limit): "Sells only if NVDA rises to $X or higher." Sell below (a stop): "Sells once NVDA drops to
+    $X, or a little lower on a fast move."
+  - Each ends "Waits until then, or until you cancel." The live price itself isn't allowed ("choose Now").
 - **In the ticket:** a row above "Protect this trade" reads "Buy now · At $124.73, the live price". Tapping it swaps the
-  number pad for a price picker: your price with − and + (steps of 0.25%), a rail showing your price against the live
-  price, quick picks "Now · −2% · −5% · −10%" (sell: +2/+5/+10%) and one plain sentence ("Buys only if NVDA drops to
-  $118.49 or lower. It waits until then, or until you cancel it."). The row then reads "At a price · $118.49 or lower",
-  and the slider "Slide to buy $50.00 at $118.49". A buy price must be below the live price (a sell above), otherwise
-  the note says to choose Now.
-- **Setting the price, three ways:** tap the price to type it (same number pad as the amount, blinking cursor, a live
-  hint "−7.40% from the live price" or "Pick a price below $124.73", then "Use $115.50" / "Keep $118.49"); nudge it
-  with − and +; or drag the dot along the rail (light buzz as it moves). While typing, the ticket hides the amount
-  shortcuts, cash bar and protect row so everything fits on screen; they come back when done.
-- **After placing:** the ticket stamps "Waiting" with "Buys at $118.49 or lower · Until it fills or you cancel".
-  Home: the list is titled "Waiting orders" when any limit is waiting; each reads "$40.00 at $118.50 or lower", with
-  Cancel.
+  number pad for the price picker. Short labels everywhere else: "$118.49 or lower" / "$130.00 or higher" (row, home
+  list, ticket). Slider: "Slide to buy $50.00 at $130.00".
+- **Setting the price, three ways:** tap the price to type it (same number pad as the amount, blinking cursor, live
+  hint "+4.23% from the live price · waits for a climb", then "Use $130.00" / "Keep $118.49"); nudge with − and +
+  (0.25% steps); or drag the dot along the rail (the green zone flips side as it crosses the live price, light buzz).
+  Quick picks: −5% · −2% · Now · +2% · +5%. Opens at −5% to buy, +5% to sell. While typing, the ticket hides the
+  amount shortcuts, cash bar and protect row so everything fits; they come back when done.
+- **After placing:** the ticket stamps "Waiting" with "At $130.00 or higher · Until it fills or you cancel". Home: the
+  list is titled "Waiting orders" when any priced order is waiting; each row reads "$40.00 at $118.50 or lower".
 - **How it works:**
-  - A limit buy sets its cash aside when placed (like a waiting order now); a limit sell sets its shares aside.
-  - Checked every minute against the real-time price: stocks while the market is open, crypto around the clock. It
-    fills at the real price at that moment, which is your price or better. If a stock opens below your buy price,
-    it fills at the opening price.
-  - Waits until it fills, you cancel, or the stage ends (then cancelled and the cash or shares are freed).
-  - A stop-loss or take-profit added to a limit buy is measured from your limit price, not the live price.
+  - A priced buy sets its cash aside when placed; a priced sell sets its shares aside.
+  - Checked every minute against the real-time price: stocks while the market is open, crypto around the clock.
+    It fills at the real price at that moment: a limit gets your price or better; a rises/drops-to order triggers
+    when the price reaches yours and fills at the price then (can be a little past it on a jump). A stock that opens
+    past your price fills at the opening price.
+  - Waits until it fills, you cancel, or the stage ends (then cancelled; cash or shares freed).
+  - A stop-loss or take-profit added to a priced buy is measured from that price, not the live price.
   - Up to 20 waiting orders per player.
-- **Guide:** the ticket tour adds "Now or at a price" (the new row); the stop-loss step now points at the protect row
-  specifically. The first time the price picker opens: "Your price" (tap to type, or − and +), "Now and yours" (drag the
-  dot), "Quick picks", "What happens".
+- **Guide:** ticket tour adds "Now or at a price"; the stop-loss step points at its own row. Price picker tour:
+  "Your price" (tap to type or − and +; below waits for a dip, above for a climb), "Now and yours" (drag the dot),
+  "Quick picks" (either way; Now buys at the live price), "What happens". Highlights checked.
 
 ### Crypto (player request): decided 15 Dec, mockup reviewed on `next`
 - Crypto trades 24/7 (Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano, Avalanche, Chainlink to start), priced from

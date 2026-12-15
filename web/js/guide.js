@@ -56,7 +56,7 @@ const TOURS = {
   deck: () => [
     { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },
     { sel: ".deck .gauge", title: "Your cash", text: "Shows how much of your cash this uses." },
-    { sel: ".deck .price-row", title: "Now or at a price", text: "Buy at the live price, or set a lower price and the order waits until the stock gets there." },
+    { sel: ".deck .price-row", title: "Now or at a price", text: "Buy at the live price, or set a price and the order waits until the stock gets there." },
     { sel: ".deck .protect-row:not(.price-row)", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
     { sel: ".deck .go", title: "Confirm", text: "Slide all the way across to place the order. If the market is closed, it goes through when the market opens.", done: "Done" },
   ],
@@ -65,9 +65,9 @@ const TOURS = {
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
   ],
   limit: () => [
-    { sel: ".limit .lp-price", title: "Your price", text: "The most you'll pay. Tap it to type a price, or nudge it with − and +." },
+    { sel: ".limit .lp-price", title: "Your price", text: "Tap it to type a price, or nudge it with − and +. Below the live price waits for a dip; above waits for a climb." },
     { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price. Drag the dot to move it." },
-    { sel: ".limit .lp-chips", title: "Quick picks", text: "Jump to a few percent below. Now buys at the live price instead." },
+    { sel: ".limit .lp-chips", title: "Quick picks", text: "Jump a few percent either way. Now buys at the live price instead." },
     { sel: ".limit .lp-note", title: "What happens", text: "The order waits until the stock reaches your price, or until you cancel it.", done: "Done" },
   ],
   activity: () => [
