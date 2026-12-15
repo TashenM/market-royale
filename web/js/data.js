@@ -98,13 +98,14 @@ export const db = useDemo ? demo : {
       if (!seen.has(a.symbol)) { seen.add(a.symbol); out.push({ ...a, why: why[a.symbol] ?? null }); }
     return out.slice(0, 30);
   },
-  logos: async (symbols) => must(await sb.from("assets").select("symbol,logo,logo_checked").in("symbol", symbols)),
+  logos: async (symbols) => must(await sb.from("assets").select("symbol,logo,logo_known").in("symbol", symbols)),
   names: async (symbols) => must(await sb.from("assets").select("symbol,name,industry").in("symbol", symbols)),
   prices: async (symbols) => must(await sb.from("prices").select("*").in("symbol", symbols)),
 
   quote: (symbol) => api({ action: "quote", symbol }),
   bars: (symbol, range) => api({ action: "bars", symbol, range }),
-  buy: (symbol, amount, exits = {}) => api({ action: "buy", symbol, amount, stop: exits.stop ?? null, target: exits.target ?? null }),
+  // opts: stop / target (protection) and at (a price to wait for; the server works out which way)
+  buy: (symbol, amount, opts = {}) => api({ action: "buy", symbol, amount, stop: opts.stop ?? null, target: opts.target ?? null, at: opts.at ?? null }),
   protect: (symbol, stop, target) => api({ action: "protect", symbol, stop: stop ?? null, target: target ?? null }),
   exits: async (symbol) => (must(await sb.from("exits").select("symbol,stop_price,target_price,ref_price").eq("symbol", symbol)))[0] ?? null,
   sell: (symbol, opts) => api({ action: "sell", symbol, ...opts }),

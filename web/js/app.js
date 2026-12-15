@@ -84,7 +84,7 @@ async function start() {
       // your stop-loss or take-profit went through: say so wherever you are
       const fired = await db.recentExits(exitsSince).catch(() => []);
       for (const o of fired) {
-        toast(`Your ${o.fill_source === "stop" ? "stop-loss" : "take-profit"} sold ${o.symbol}${o.realized != null ? ` (${Number(o.realized) >= 0 ? "+" : "−"}$${Math.abs(Number(o.realized)).toFixed(2)})` : ""}`);
+        toast(`Your ${o.fill_source === "stop" ? "stop-loss" : "take-profit"} sold ${String(o.symbol).replace(/-USD$/, "")}${o.realized != null ? ` (${Number(o.realized) >= 0 ? "+" : "−"}$${Math.abs(Number(o.realized)).toFixed(2)})` : ""}`);
         exitsSince = o.filled_at;
       }
       if (state.home) state.home.stale = true;

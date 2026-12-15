@@ -1548,3 +1548,9 @@ a { color: inherit; }
 .deck.typing-price .protect-row:not(.price-row) { display: none; }
 .lp-rail { margin-top: 16px; }
 .lp-rail, .lp-rail * { user-select: none; -webkit-user-select: none; }
+.wo-protect { flex: none; width: 36px; height: 36px; margin-right: 6px; border-radius: 11px; display: grid; place-items: center; color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--surface-2)); }
+.wo-protect svg { width: 18px; height: 18px; }
+.wo-protect:disabled { opacity: .5; }
+.wo-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.wo-acts .wo-protect { margin-right: 0; }
+.wo-list .t2 { white-space: normal; line-height: 1.3; }

@@ -5,6 +5,7 @@
 //   { action: "sell", symbol, amount? , qty?, all? }
 //   { action: "protect", symbol, stop?, target? }   (stop-loss / take-profit on the whole position; both null clears)
 //   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
+import { cryptoBars, cryptoLive, cryptoQuote, cryptoSnapshots } from "../_shared/market.ts";
 import { admin, bars, clock, finnhubQuote, saveLogo, livePrice } from "../_shared/market.ts";
 
 const CORS = {
@@ -38,9 +39,18 @@ Deno.serve(async (req) => {
   try {
     switch (body.action) {
       case "quote": {
+        const { data: a0 } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
+        if (a0?.kind === "crypto") {
+          // crypto: Alpaca's snapshot, any time of day
+          const snap = (await cryptoSnapshots([a0.pair]).catch((): Record<string, any> => ({})))[a0.pair];
+          const q = cryptoQuote(snap);
+          const { data: row } = await admin.from("assets").select("symbol,name,exchange,logo,kind,pair").eq("symbol", symbol).maybeSingle();
+          if (q) await admin.from("prices").upsert({ symbol, last: q.c, last_at: new Date().toISOString(), prev_close: q.pc || null, day_open: q.o || null, source: "crypto", updated_at: new Date().toISOString() });
+          return reply({ ...row, quote: q, always_open: true });
+        }
         const [q, asset] = await Promise.all([
           finnhubQuote(symbol).catch(() => null),
-          admin.from("assets").select("symbol,name,exchange,logo,logo_checked").eq("symbol", symbol).maybeSingle(),
+          admin.from("assets").select("symbol,name,exchange,logo,logo_checked,kind").eq("symbol", symbol).maybeSingle(),
         ]);
         if (!asset.data) return reply({ error: "That stock is not available." }, 404);
         if (!asset.data.logo_checked) asset.data.logo = await saveLogo(symbol);
@@ -50,45 +60,70 @@ Deno.serve(async (req) => {
         }
         return reply({ ...asset.data, quote: q && q.c > 0 ? q : null });
       }
-      case "bars":
-        return reply({ symbol, range: body.range, points: await bars(symbol, String(body.range ?? "1M")) });
+      case "bars": {
+        const { data: a0 } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
+        const range = String(body.range ?? "1M");
+        const points = a0?.kind === "crypto" ? await cryptoBars(a0.pair, range) : await bars(symbol, range);
+        return reply({ symbol, range: body.range, points });
+      }
 
       case "buy":
       case "sell": {
+        // sizes must be real, positive and sensible numbers
+        const amount = body.amount != null ? Number(body.amount) : null;
+        const qty = body.qty != null ? Number(body.qty) : null;
+        const at = body.at != null && body.at !== "" ? Number(body.at) : null;
+        const bad = (v: number | null, max: number) => v != null && !(Number.isFinite(v) && v > 0 && v <= max);
+        if (bad(amount, 10_000_000) || bad(qty, 1_000_000_000) || bad(at, 100_000_000)) return reply({ error: "Enter an amount above zero." }, 400);
+        const { data: asset } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
+        if (!asset) return reply({ error: "That stock is not available." }, 404);
+        const crypto = asset.kind === "crypto";
+
         const ck = await clock();
+        const open = crypto || ck.is_open;   // crypto trades around the clock
         let price: number | null = null, source: string | null = null;
-        if (ck.is_open) {
-          const p = await livePrice(symbol);
-          if (!p) return reply({ error: `We couldn't get a live price for ${symbol}. Try again in a minute.` }, 503);
+        if (open) {
+          const p = crypto ? await cryptoLive(asset.pair) : await livePrice(symbol);
+          if (!p) return reply({ error: `We couldn't get a live price for ${symbol.replace(/-USD$/, "")}. Try again in a minute.` }, 503);
           price = p.price; source = p.source;
         }
-        const amount = body.amount != null ? Number(body.amount) : null;
-        const stop = num(body.stop), target = num(body.target);
-        // check the protection before spending any money
-        if (body.action === "buy" && (stop != null || target != null)) {
+        // a price order: the server works out which way it waits from the live (or last) price
+        let dir: string | null = null;
+        if (at != null) {
           const ref = price ?? await refPrice(symbol);
-          const bad = exitError(stop, target, ref);
-          if (bad) return reply({ error: bad }, 400);
+          if (!ref) return reply({ error: "We couldn't get a price to compare with. Try again in a minute." }, 503);
+          if (Math.abs(at - ref) < 0.005) return reply({ error: "That's the live price. Choose Now to trade straight away." }, 400);
+          dir = at < ref ? "down" : "up";
         }
-        const qty = body.qty != null ? Number(body.qty) : null;
-        if ((amount != null && !(amount > 0)) || (qty != null && !(qty > 0))) return reply({ error: "Enter an amount above zero." }, 400);
-
+        const stop = num(body.stop), target = num(body.target);
+        // protection is measured from the order's price if it has one, else from the live price
+        if (body.action === "buy" && (stop != null || target != null)) {
+          const ref = at ?? price ?? await refPrice(symbol);
+          const err = exitError(stop, target, ref);
+          if (err) return reply({ error: err }, 400);
+        }
+        const fillNow = at == null ? price : null;
         const { data, error } = body.action === "buy"
-          ? await admin.rpc("mr_buy", { p_player: user.id, p_symbol: symbol, p_amount: amount, p_price: price, p_source: source })
-          : await admin.rpc("mr_sell", { p_player: user.id, p_symbol: symbol, p_amount: amount, p_qty: qty, p_all: !!body.all, p_price: price, p_source: source });
+          ? await admin.rpc("mr_buy", { p_player: user.id, p_symbol: symbol, p_amount: amount, p_price: fillNow, p_source: source, p_at: at, p_dir: dir })
+          : await admin.rpc("mr_sell", { p_player: user.id, p_symbol: symbol, p_amount: amount, p_qty: qty, p_all: !!body.all, p_price: fillNow, p_source: source, p_at: at, p_dir: dir });
         if (error) return reply({ error: error.message }, 400);
         if (price != null) await admin.from("prices").upsert({ symbol, last: price, last_at: new Date().toISOString(), source, updated_at: new Date().toISOString() });
         let exits = null;
         if (body.action === "buy" && (stop != null || target != null)) {
-          const r = await admin.rpc("mr_set_exits", { p_player: user.id, p_symbol: symbol, p_stop: stop, p_target: target, p_ref: price ?? await refPrice(symbol) });
+          const r = await admin.rpc("mr_set_exits", { p_player: user.id, p_symbol: symbol, p_stop: stop, p_target: target, p_ref: at ?? price ?? await refPrice(symbol) });
           exits = r.error ? { error: r.error.message } : r.data;
         }
-        return reply({ order: data, exits, market_open: ck.is_open, next_open: ck.next_open });
+        return reply({ order: data, exits, market_open: open, next_open: ck.next_open });
       }
 
       case "protect": {
         const stop = num(body.stop), target = num(body.target);
-        const ref = stop == null && target == null ? null : await refPrice(symbol);
+        // a waiting price order (with no shares yet) is protected from its own price
+        let ref: number | null = null;
+        if (stop != null || target != null) {
+          const { data: held } = await admin.rpc("mr_waiting_buy_price", { p_player: user.id, p_symbol: symbol });
+          ref = held != null ? Number(held) : await refPrice(symbol);
+        }
         const { data, error } = await admin.rpc("mr_set_exits", { p_player: user.id, p_symbol: symbol, p_stop: stop, p_target: target, p_ref: ref });
         if (error) return reply({ error: error.message }, 400);
         return reply({ exits: data, ref });
@@ -102,10 +137,12 @@ Deno.serve(async (req) => {
   }
 });
 
-const num = (v: unknown) => (v == null || v === "" ? null : Number(v) > 0 ? Number(v) : null);
+const num = (v: unknown) => (v == null || v === "" ? null : Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 1e8 ? Number(v) : null);
 
 // Price that stop-loss / take-profit levels are checked against: live when open, last trade when closed.
 async function refPrice(symbol: string): Promise<number | null> {
+  const { data: a } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
+  if (a?.kind === "crypto") return (await cryptoLive(a.pair).catch(() => null))?.price ?? null;
   const p = await livePrice(symbol).catch(() => null);
   if (p) return p.price;
   const q = await finnhubQuote(symbol).catch(() => null);

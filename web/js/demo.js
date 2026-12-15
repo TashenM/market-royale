@@ -45,6 +45,7 @@ function raceSeries(week) {
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
 const NAMES = {
+  "BTC-USD": "Bitcoin", "ETH-USD": "Ethereum", "SOL-USD": "Solana", "XRP-USD": "XRP", "DOGE-USD": "Dogecoin", "ADA-USD": "Cardano", "AVAX-USD": "Avalanche", "LINK-USD": "Chainlink",
   AAPL: "Apple Inc.", NVDA: "NVIDIA Corporation", TSLA: "Tesla, Inc.", SPY: "SPDR S&P 500 ETF Trust",
   AMD: "Advanced Micro Devices, Inc.", MSFT: "Microsoft Corporation", AMZN: "Amazon.com, Inc.", META: "Meta Platforms, Inc.",
   GOOGL: "Alphabet Inc. Class A", PLTR: "Palantir Technologies Inc.", NFLX: "Netflix, Inc.", KO: "The Coca-Cola Company",
@@ -59,8 +60,8 @@ for (const sym of CATALOG) if (!PX[sym]) {
   const price = 8 + (h % 480) + (h % 97) / 100, move = ((h % 1300) - 650) / 10000;
   PX[sym] = [+price.toFixed(2), +(price / (1 + move)).toFixed(2)];
 }
-Object.assign(PX, { BTC: [97412.55, 95880.1], ETH: [3688.2, 3741.9], SOL: [214.37, 205.02], XRP: [2.41, 2.37],
-  DOGE: [0.392, 0.371], ADA: [1.04, 1.06], AVAX: [48.9, 46.2], LINK: [27.15, 26.6] });
+Object.assign(PX, { "BTC-USD": [97412.55, 95880.1], "ETH-USD": [3688.2, 3741.9], "SOL-USD": [214.37, 205.02], "XRP-USD": [2.41, 2.37],
+  "DOGE-USD": [0.392, 0.371], "ADA-USD": [1.04, 1.06], "AVAX-USD": [48.9, 46.2], "LINK-USD": [27.15, 26.6] });
 const watched = ["NVDA", "KO"];
 // sample split of each player's earnings into stocks and crypto, plus the breakdown card's figures
 const SPLIT = { me: 0.34, p2: 0.0, p3: 0.62, p4: -0.4 };
@@ -146,7 +147,7 @@ export const demo = {
     if (PRE) return { stage: null, me, week: null, clock: { is_open: false, next_open: "2026-12-14T14:30:00Z" }, account: null, positions: [], queued: [] };
     return {
       stage: { ...stage, week: 2, season }, me,
-      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: "2026-12-20T22:00:00Z", base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
+      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: "2026-12-20T22:00:00Z", base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: "2026-12-20T22:00:00Z" } },
       clock: { is_open: !location.search.includes("closed"), next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
       positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),
@@ -281,7 +282,7 @@ export const demo = {
     await wait(600);
     const [c] = PX[symbol] ?? [100];
     if (ex.stop || ex.target) EXITS[symbol] = { symbol, stop_price: ex.stop, target_price: ex.target, ref_price: c };
-    if (ex.at) return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 98, symbol, side: "buy", amount, status: "queued", at_price: ex.at, at_dir: ex.dir } };
+    if (ex.at) return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 98, symbol, side: "buy", amount, status: "queued", at_price: ex.at, at_dir: ex.at < c ? "down" : "up" } };
     return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
   },
   async sell(symbol, o) {

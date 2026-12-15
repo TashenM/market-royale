@@ -37,7 +37,8 @@ function model(race) {
   const dayMode = !!race.day;   // the Today race: one session, x runs from the open (0) to the close (1)
   const t0 = new Date(race.starts_at).getTime(), t1 = new Date(race.ends_at).getTime();
   const xOf = dayMode ? (t) => Math.max(0, Math.min(1, (new Date(t).getTime() - t0) / (t1 - t0))) : (t) => tx(t, start);
-  const days = dayMode ? 1 : Math.round(bizDays(start, ny(race.ends_at).date)) + 1;
+  // the chart runs to Friday's close; the week itself (and the countdown) runs to Sunday midnight
+  const days = dayMode ? 1 : Math.round(bizDays(start, ny(race.chart_end ?? race.ends_at).date)) + 1;
   const live = race.stage.status === "active" && NOW < t1 && (!dayMode || NOW >= t0);
   const nowX = live ? Math.min(days, Math.max(0, xOf(NOW))) : dayMode && NOW < t0 ? 0 : days;
   const players = race.players.map((p) => {
@@ -466,10 +467,10 @@ function breakdown(p, label) {
       <div class="bk-grid">
         ${metric("Trades", st.trades)}
         ${metric("Sold at a gain", st.sells ? `${Math.round((st.wins / st.sells) * 100)}%` : "–", st.sells ? `${st.wins} of ${st.sells} sells` : "No sells yet")}
-        ${metric("Best day", signed(st.best_day))}
-        ${metric("Best single trade", signed(st.best_trade))}
-        <div class="bk-m bk-wide"><span>Days in the green <em>${st.green_days} of ${st.daily?.length ?? st.days}</em></span>
-          <div class="bk-days">${(st.daily ?? []).map(([d, v]) => `<i class="${v > 0 ? "up" : v < 0 ? "down" : ""}" title="${esc(d)}"><b>${esc(d.slice(0, 1))}</b></i>`).join("")}</div></div>
+        ${metric("Best day", st.best_day != null ? signed(st.best_day) : "–")}
+        ${metric("Best single trade", st.best_trade != null ? signed(st.best_trade) : "–", st.best_trade == null ? "Nothing sold yet" : "")}
+        ${(st.daily ?? []).length ? `<div class="bk-m bk-wide"><span>Days in the green <em>${st.green_days} of ${st.daily.length}</em></span>
+          <div class="bk-days">${st.daily.slice(-7).map(([d, v]) => `<i class="${v > 0.004 ? "up" : v < -0.004 ? "down" : ""}" title="${esc(d)}"><b>${esc(d.slice(0, 1))}</b></i>`).join("")}</div></div>` : ""}
         <div class="bk-m bk-mix"><span>Money in</span>
           <div class="bk-mixbar" aria-hidden="true"><i class="s" style="--w:${st.mix.stocks}%"></i><i class="c" style="--w:${st.mix.crypto}%"></i><i class="k" style="--w:${st.mix.cash}%"></i></div>
           <small>Stocks ${st.mix.stocks}% · Crypto ${st.mix.crypto}% · Cash ${st.mix.cash}%</small></div>
