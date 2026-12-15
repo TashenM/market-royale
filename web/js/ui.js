@@ -204,7 +204,7 @@ export function startLogos(getLogos) {
     const syms = [...pending]; pending.clear(); timer = 0;
     try {
       const rows = await getLogos(syms);
-      for (const r of rows) if (r.logo_checked) logoCache[r.symbol] = r.logo || "";
+      for (const r of rows) if (r.logo_known) logoCache[r.symbol] = r.logo || "";
       try { localStorage.setItem(LOGO_KEY, JSON.stringify(logoCache)); } catch { /* full or private */ }
     } catch { return; }
     document.querySelectorAll(".tile[data-sym]").forEach(paint);

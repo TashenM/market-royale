@@ -3,6 +3,44 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.2.0 (15 December 2026): crypto, price orders and a safer game
+
+**Crypto, 24/7**
+- Eight coins to trade around the clock, weekends included: Bitcoin, Ethereum, Solana, XRP, Dogecoin, Cardano,
+  Avalanche and Chainlink. Find them under Crypto on the Trade tab or by searching "bitcoin", "eth" and so on.
+- Overnight and weekend moves count. The week now ends Sunday at midnight (South Africa time); stocks still trade
+  Monday to Friday. Top-ups land on Monday.
+- Your total is split in two: stocks and crypto, shown as a bar on the dashboard. When stocks are closed and you hold
+  crypto, the crypto half stays lit.
+- Crypto counts toward the Day trader and Swing trader awards under the same rules.
+- A small clock button under the week strip opens the trading hours.
+
+**Price orders**
+- Buy or sell at a price of your choosing: type it, tap − and +, drag the dot, or use the quick picks
+  (−5%, −2%, Now, +2%, +5%).
+- Both directions work: "$118.50 or lower" waits for a dip; "$360.00 or higher" waits for a rise (on a fast move it
+  can fill a little higher). Cash is set aside while it waits. Cancel any time.
+
+**Stop-loss and take-profit on waiting orders**
+- Add or change them from the Waiting orders list on the dashboard (shield button) or from the stock page while a
+  buy is waiting. They take effect once the order fills.
+
+**Ladder breakdown**
+- Tap any player's total for a quick breakdown: stocks vs crypto, trades, sold at a gain, best day, best single
+  trade, days in the green and how their money is split. What they hold stays hidden.
+
+**Safety**
+- The database now refuses negative cash, zero or negative shares and order sizes; absurd sizes are rejected.
+- Prices of stocks outside the catalogue are visible only to players who hold, wait on or star them.
+- Other players' guide progress and internal logo checks are hidden.
+- Live prices must be under 90 seconds old to count (was 3 minutes).
+
+**Fixes**
+- Ticker letters no longer show through behind logos in the movers strip.
+- The welcome guide and tours cover crypto, price orders and the breakdown; the "Stock details" highlight now fits
+  the logo and name, and highlights wait for scrolling to settle.
+- Waiting orders: the description wraps instead of being cut off.
+
 ## 1.1.0 (14 December 2026): live and easier search
 
 **Live, every minute while the market is open**

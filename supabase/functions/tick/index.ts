@@ -1,10 +1,11 @@
-// Market Royale: the game clock. Called by pg_cron every minute while the market is open, every 5 minutes otherwise.
+// Market Royale: the game clock. Called by pg_cron every minute, around the clock (crypto never closes).
+// Stock work happens while the market is open; crypto prices, stop-losses and price orders are checked every minute.
 //  - keeps the market clock and the stock list current
 //  - fills orders that waited for the open, at the opening price
 //  - refreshes prices of everything held, and takes official closing prices after 4 pm New York
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
-import { admin, assets, calendar, clock, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
-import { CATALOG } from "../_shared/catalog.ts";
+import { admin, assets, calendar, clock, cryptoPx, cryptoSnapshots, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
+import { CATALOG, CRYPTO } from "../_shared/catalog.ts";
 
 
 function nyParts(d = new Date()) {
@@ -44,6 +45,10 @@ Deno.serve(async (req) => {
         const { error } = await admin.from("assets").upsert(rows.slice(i, i + 1000));
         if (error) throw new Error("assets: " + error.message);
       }
+      // the stocks and coins the Trade tab shows: their prices are visible to every player
+      const cat = [...CATALOG, ...CRYPTO];
+      await admin.from("catalog").upsert(cat.map((symbol) => ({ symbol })));
+      await admin.from("catalog").delete().not("symbol", "in", `(${cat.map((x) => `"${x}"`).join(",")})`);
       await setMeta("assets_synced", ny.date);
       log.push(`assets ${rows.length}`);
     }
@@ -60,31 +65,53 @@ Deno.serve(async (req) => {
     }
 
     // symbols that matter: held or waiting
-    const [{ data: held }, { data: waiting }] = await Promise.all([
+    const [{ data: held }, { data: waiting }, { data: coins }] = await Promise.all([
       admin.from("positions").select("symbol"),
-      admin.from("orders").select("id,symbol").eq("status", "queued"),
+      admin.from("orders").select("id,symbol,at_price").eq("status", "queued"),
+      admin.from("assets").select("symbol,pair").eq("kind", "crypto"),
     ]);
-    const symbols = [...new Set([...(held ?? []).map((r) => r.symbol), ...(waiting ?? []).map((r) => r.symbol)])];
+    const isCoin = new Set((coins ?? []).map((c) => c.symbol));
+    const symbols = [...new Set([...(held ?? []).map((r) => r.symbol), ...(waiting ?? []).map((r) => r.symbol)])].filter((x) => !isCoin.has(x));
+    const live: Record<string, number> = {};   // fresh prices to check stop-losses and price orders against
+
+    // crypto: every minute, day and night (one request covers every coin)
+    if (coins?.length) {
+      try {
+        const cs = await cryptoSnapshots(coins.map((c) => c.pair));
+        const rows = [];
+        for (const c of coins) {
+          const snap = cs[c.pair]; const px = cryptoPx(snap);
+          if (!snap) continue;
+          const last = px?.price ?? Number(snap.latestTrade?.p ?? 0);
+          if (!(last > 0)) continue;
+          rows.push({ symbol: c.symbol, last, last_at: new Date((px?.at ?? Date.now() / 1000) * 1000).toISOString(),
+            prev_close: snap.prevDailyBar?.c ?? null, day_open: snap.dailyBar?.o ?? null, source: "crypto", updated_at: new Date().toISOString() });
+          if (px) live[c.symbol] = px.price;
+        }
+        if (rows.length) await admin.from("prices").upsert(rows);
+      } catch (e) { log.push(`crypto: ${String(e).slice(0, 80)}`); }
+    }
 
     if (ck.is_open) {
-      // 3. orders that waited for the open fill at today's opening price
-      if (waiting?.length) {
+      // 3. stock orders that waited for the open fill at today's opening price (price orders wait for their price)
+      const atOpen = (waiting ?? []).filter((w) => w.at_price == null && !isCoin.has(w.symbol));
+      if (atOpen.length) {
         const opens: Record<string, number> = {};
-        for (const sym of new Set(waiting.map((w) => w.symbol))) {
+        for (const sym of new Set(atOpen.map((w) => w.symbol))) {
           try {
             const q = await finnhubQuote(sym);
             const qDate = q?.t ? nyParts(new Date(q.t * 1000)).date : "";
             if (q?.o > 0 && qDate === ny.date) opens[sym] = q.o;
           } catch { /* try next tick */ }
         }
-        for (const w of waiting) {
+        for (const w of atOpen) {
           if (!opens[w.symbol]) continue;
           const { error } = await admin.rpc("mr_fill", { p_order: w.id, p_price: opens[w.symbol], p_source: "open" });
           if (error) log.push(`fill ${w.id}: ${error.message}`);
         }
         log.push(`filled at open ${Object.keys(opens).length} symbols`);
       }
-      // 4. prices every minute: everything held or waiting, plus every stock the Trade tab shows.
+      // 4. stock prices every minute: everything held or waiting, plus every stock the Trade tab shows.
       //    One request per feed covers them all (Alpaca free: 200 requests a minute).
       const snap = await snapshots([...new Set([...symbols, ...CATALOG])]);
       {
@@ -99,26 +126,39 @@ Deno.serve(async (req) => {
         })).filter((r) => r.last != null);
         await admin.from("prices").upsert(rows);
       }
-      // 4b. stop-loss and take-profit: checked every minute against the real-time IEX price just fetched,
-      //     so no extra requests (Finnhub's 60 a minute stays free for players opening stock pages)
-      {
-        const { data: live } = await admin.rpc("mr_live_exits");
-        let fired = 0, checked = 0;
-        for (const e of live ?? []) {
-          const t = snap[e.symbol]?.iex?.latestTrade;
-          const px = Number(t?.p), fresh = px > 0 && Date.now() - Date.parse(t?.t ?? 0) < 300e3;
-          if (!fresh) continue;
-          checked++;
-          const why = e.stop_price != null && px <= Number(e.stop_price) ? "stop"
-                    : e.target_price != null && px >= Number(e.target_price) ? "target" : null;
-          if (!why) continue;
-          const { error } = await admin.rpc("mr_sell", { p_player: e.player_id, p_symbol: e.symbol, p_amount: null, p_qty: null, p_all: true, p_price: px, p_source: why });
-          if (error) log.push(`${why} ${e.symbol}: ${error.message}`); else fired++;
-        }
-        if (live?.length) log.push(`exits checked ${checked}/${live.length}, fired ${fired}`);
+      // the real-time IEX price, if it's fresh, is what stock stop-losses and price orders check against
+      for (const [sym, s] of Object.entries(snap)) {
+        const t = s?.iex?.latestTrade, px = Number(t?.p);
+        if (px > 0 && Date.now() - Date.parse(t?.t ?? 0) < 120e3) live[sym] = px;
       }
-      // 4c. everyone's earnings, every minute (the Today race and the live dashboard)
-      await admin.rpc("mr_snapshot");
+    }
+
+    // 4b. stop-loss and take-profit, every minute: stocks while open, crypto always (no extra requests)
+    {
+      const { data: exits } = await admin.rpc("mr_live_exits");
+      let fired = 0, checked = 0;
+      for (const e of exits ?? []) {
+        const px = live[e.symbol];
+        if (!px) continue;
+        checked++;
+        const why = e.stop_price != null && px <= Number(e.stop_price) ? "stop"
+                  : e.target_price != null && px >= Number(e.target_price) ? "target" : null;
+        if (!why) continue;
+        const { error } = await admin.rpc("mr_sell", { p_player: e.player_id, p_symbol: e.symbol, p_amount: null, p_qty: null, p_all: true, p_price: px, p_source: why });
+        if (error) log.push(`${why} ${e.symbol}: ${error.message}`); else fired++;
+      }
+      if (exits?.length) log.push(`exits checked ${checked}/${exits.length}, fired ${fired}`);
+    }
+    // 4c. price orders ("at $X or lower / higher"), every minute against the same fresh prices
+    if ((waiting ?? []).some((w) => w.at_price != null)) {
+      const { data: n, error } = await admin.rpc("mr_check_price_orders", { p_prices: live });
+      if (error) log.push(`price orders: ${error.message}`); else if (n) log.push(`price orders filled ${n}`);
+    }
+    // 4d. everyone's earnings: every minute while stocks trade, every 5 minutes otherwise (crypto still moves)
+    if (ck.is_open || fiveMin) await admin.rpc("mr_snapshot");
+
+    if (ck.is_open) {
+      /* stock work for an open market is done above */
     } else if (ny.minutes >= 16 * 60 + 5 && (await meta("closed_for")) !== ny.date) {
       // 5. after the close: official closing prices (Finnhub's last price is the 4 pm close)
       const rows = [];

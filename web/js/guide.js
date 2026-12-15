@@ -30,7 +30,9 @@ function opensLine() {
 const TOURS = {
   home: () => [
     { sel: ".arena .big", title: "Your earnings", text: "How much you've made or lost from trading. Weekly top-ups aren't counted." },
-    { sel: ".weekstrip", title: "This week", text: "Each week runs Monday to Friday. Market holidays and early closes are marked here." },
+    { sel: ".split2", title: "Stocks and crypto", text: "The same total, split between stocks and crypto." },
+    { sel: ".weekstrip", title: "This week", text: "Stocks trade Monday to Friday. Market holidays and early closes are marked here." },
+    { sel: "[data-hours]", title: "Trading hours", text: "When stocks and crypto trade, and when the week ends." },
     { sel: "[data-rankcard] .radar", title: "Where you stand", text: "How much you need to move up a rank, and how close the player behind you is." },
     { sel: '.tabs a[href="#/trade"]', title: "Trade", text: "Search for a stock and buy it here." },
     { title: "You're ready", text: opensLine(), done: "Done" },
@@ -38,12 +40,14 @@ const TOURS = {
   ladder: () => [
     { sel: ".race-chart", title: "The race", text: "Everyone's earnings over the week. Drag across the chart to see any moment." },
     { sel: ".xboard .wl, .xboard .xrow", title: "Rankings", text: "1st place holds the black card, 2nd platinum and 3rd gold. Trophies show awards won." },
+    { sel: ".xboard [data-brk]", title: "Breakdown", text: "Tap anyone's total to see it split into stocks and crypto, and how they're playing." },
     { sel: ".screen > .seg", title: "Today, week, stage and season", text: "Switch between today, this week, the whole stage and the season standings." },
   ],
   trade: () => [
     { sel: ".search", title: "Search", text: "Type a company, a brand or a product, like “iPhone” or “Coke”." },
     { sel: ".cats", title: "Browse", text: "Not sure what to look for? Pick a category." },
-    { sel: ".results .row, .mv-row .mv", title: "Stock details", text: "Tap a stock to see its price and chart." },
+    { sel: '[data-cat="crypto"]', title: "Crypto", text: "Coins like Bitcoin trade 24/7, weekends included." },
+    { sel: ".results .rows .row", parts: [".tile", ".min .t1", ".min .t2"], title: "Stock details", text: "Tap a stock to see its price and chart." },
   ],
   stock: () => [
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
@@ -52,12 +56,19 @@ const TOURS = {
   deck: () => [
     { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },
     { sel: ".deck .gauge", title: "Your cash", text: "Shows how much of your cash this uses." },
-    { sel: ".deck .protect-row", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
+    { sel: ".deck .price-row", title: "Now or at a price", text: "Buy at the live price, or set a price and the order waits until the stock gets there." },
+    { sel: ".deck .protect-row:not(.price-row)", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
     { sel: ".deck .go", title: "Confirm", text: "Slide all the way across to place the order. If the market is closed, it goes through when the market opens.", done: "Done" },
   ],
   protect: () => [
     { sel: ".rail", title: "Set your levels", text: "Drag the red marker for your stop-loss and the green marker for your take-profit." },
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
+  ],
+  limit: () => [
+    { sel: ".limit .lp-price", title: "Your price", text: "Tap it to type a price, or nudge it with − and +. Below the live price waits for a dip; above waits for a climb." },
+    { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price. Drag the dot to move it." },
+    { sel: ".limit .lp-chips", title: "Quick picks", text: "Jump a few percent either way. Now buys at the live price instead." },
+    { sel: ".limit .lp-note", title: "What happens", text: "The order waits until the stock reaches your price, or until you cancel it.", done: "Done" },
   ],
   activity: () => [
     { sel: ".screen > .seg", title: "Group", text: "Trades from everyone in the game. You see the amount and the result, not the stock." },
@@ -122,7 +133,7 @@ function welcome(m) {
         <section class="gw-page p1" aria-label="Welcome">
           <h1 id="gw-t">Welcome to the market, rookie</h1>
           <ul class="gw-beats">
-            <li style="--i:0"><span class="gw-ic">$</span><div><b>Trade real US stocks</b>Buy and sell shares in any US company at real market prices, with game money.</div></li>
+            <li style="--i:0"><span class="gw-ic">$</span><div><b>Trade real US stocks and crypto</b>Buy and sell shares in any US company, and crypto any time of day, at real market prices with game money.</div></li>
             <li style="--i:1"><span class="gw-ic gold">♛</span><div><b>Compete with your friends</b>Everyone starts each stage with the same $1,000. The biggest profit tops the leaderboard.</div></li>
             <li style="--i:2"><span class="gw-ic up">▲</span><div><b>Win weeks, stages and the season</b>Every week and every stage has a winner, and stage results earn points toward the season title.</div></li>
           </ul>
@@ -138,7 +149,7 @@ function welcome(m) {
             <div class="cg-sum"><span class="cg-plus">Added together</span><span class="cg-total"><i>Stage total</i><b>+$85</b></span><span class="cg-arrow">→</span><span class="cg-pts"><i>1st place</i><b>+10 pts</b></span></div>
           </div>
           <ul class="cg-rules">
-            <li><b>Week</b>Your profit from Monday to Friday. Top-ups don't count, losses do.</li>
+            <li><b>Week</b>Your profit from Monday to Sunday. Top-ups don't count, losses do.</li>
             <li><b>Stage</b>Your 3 weeks added together. Everyone resets to $1,000 when a new stage starts.</li>
             <li><b>Season</b>Each stage pays points by place: 10, 7, 5, 3, 1. Most points after 4 stages wins.</li>
           </ul>
@@ -192,7 +203,14 @@ function coach(steps) {
       target = s.sel ? document.querySelector(s.sel) : null;
       if (target) {
         target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        await new Promise((r) => setTimeout(r, 380));
+        // wait until the scroll has settled, so the highlight is measured where the target ends up
+        let last = null;
+        for (let k = 0; k < 40; k++) {
+          await new Promise((r) => setTimeout(r, 40));
+          const t = target.getBoundingClientRect().top;
+          if (last != null && Math.abs(t - last) < 0.5 && k > 3) break;
+          last = t;
+        }
       }
       const last = i === steps.length - 1;
       inner.innerHTML = `<div class="gd-head"><b>${esc(s.title)}</b>${steps.length > 1 ? `<span>${i + 1} of ${steps.length}</span>` : ""}</div>
@@ -218,7 +236,19 @@ function coach(steps) {
         return;
       }
       ov.classList.remove("center");
-      const r = target.getBoundingClientRect();
+      // a step can highlight just some parts of its target (e.g. a stock's logo and name, not the whole row)
+      const s = steps[i], parts = s.parts ? s.parts.map((q) => target.querySelector(q)).filter(Boolean) : [];
+      // text parts are measured by the text itself, not their full-width box
+      const box = (p) => {
+        const b = p.getBoundingClientRect();
+        if (p.classList.contains("tile")) return b;
+        const rg = document.createRange(); rg.selectNodeContents(p);
+        const t = rg.getBoundingClientRect();
+        return { left: b.left, top: b.top, bottom: b.bottom, right: Math.min(b.right, t.right) };
+      };
+      const rects = parts.length ? parts.map(box) : [target.getBoundingClientRect()];
+      const r = { left: Math.min(...rects.map((x) => x.left)), top: Math.min(...rects.map((x) => x.top)) };
+      r.width = Math.max(...rects.map((x) => x.right)) - r.left; r.height = Math.max(...rects.map((x) => x.bottom)) - r.top;
       const sx = Math.max(6, r.left - pad), sy = Math.max(6, r.top - pad);
       const sw = Math.min(vw - 12, r.width + pad * 2), sh = Math.min(vh - 12, r.height + pad * 2);
       spot.style.cssText = `left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;border-radius:${Math.min(22, sh / 2)}px`;

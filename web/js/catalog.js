@@ -114,6 +114,17 @@ export const CATS = [
   ] },
 ];
 
+// Crypto trades around the clock. Kept apart from ALL (the stocks the price job refreshes as stocks).
+export const CRYPTO_CAT = { id: "crypto", name: "Crypto", icon: "🪙", crypto: true, groups: [
+  { name: "Biggest coins", items: [
+    ["BTC-USD", "Bitcoin, the first and biggest"], ["ETH-USD", "Ethereum, runs apps and other tokens"],
+    ["SOL-USD", "Solana, fast and cheap transfers"], ["XRP-USD", "XRP, built for sending money"] ] },
+  { name: "Popular coins", items: [
+    ["DOGE-USD", "Dogecoin, started as a joke"], ["ADA-USD", "Cardano"], ["AVAX-USD", "Avalanche"],
+    ["LINK-USD", "Chainlink, brings real-world data to apps"] ] },
+] };
+export const CRYPTO = CRYPTO_CAT.groups.flatMap((g) => g.items.map(([s]) => s));
+
 export const COLLECTIONS = [
   { name: "AI", icon: "🤖", symbols: ["NVDA", "MSFT", "GOOGL", "META", "PLTR", "AMD", "SMCI", "TSM"] },
   { name: "Streaming", icon: "📺", symbols: ["NFLX", "DIS", "SPOT", "SONY"] },
@@ -122,7 +133,7 @@ export const COLLECTIONS = [
   { name: "Fast food", icon: "🍟", symbols: ["MCD", "SBUX", "CMG", "YUM", "DPZ", "QSR", "WING"] },
   { name: "Electric cars", icon: "🔋", symbols: ["TSLA", "RIVN", "LCID", "NIO"] },
   { name: "Social media", icon: "💬", symbols: ["META", "SNAP", "PINS", "RDDT"] },
-  { name: "Crypto", icon: "🪙", symbols: ["COIN", "HOOD", "MSTR", "IBIT"] },
+  { name: "Crypto stocks", icon: "🪙", symbols: ["COIN", "HOOD", "MSTR", "IBIT"] },
 ];
 
 // What people type → the company behind it.
@@ -150,7 +161,9 @@ export const ALIASES = {
   "booking.com": "BKNG", priceline: "BKNG", vrbo: "EXPE",
   ozempic: "NVO", wegovy: "NVO", mounjaro: "LLY", zepbound: "LLY", botox: "ABBV", humira: "ABBV",
   chase: "JPM", venmo: "PYPL", "cash app": "XYZ", square: "XYZ", amex: "AXP",
-  bitcoin: "IBIT", btc: "IBIT", crypto: "COIN", buffett: "BRK.B", berkshire: "BRK.B",
+  bitcoin: "BTC-USD", btc: "BTC-USD", ethereum: "ETH-USD", eth: "ETH-USD", ether: "ETH-USD", solana: "SOL-USD", sol: "SOL-USD",
+  ripple: "XRP-USD", xrp: "XRP-USD", dogecoin: "DOGE-USD", doge: "DOGE-USD", cardano: "ADA-USD", ada: "ADA-USD",
+  avalanche: "AVAX-USD", avax: "AVAX-USD", chainlink: "LINK-USD", "bitcoin etf": "IBIT", coinbase: "COIN", buffett: "BRK.B", berkshire: "BRK.B",
   "s&p": "SPY", "s&p 500": "SPY", sp500: "SPY", "s and p": "SPY", nasdaq: "QQQ", dow: "DIA", gold: "GLD",
 };
 
@@ -158,6 +171,7 @@ export const ALIASES = {
 export const INFO = {};   // symbol → { line, cat, group }
 for (const c of CATS) for (const g of c.groups) for (const [s, line] of g.items) if (!INFO[s]) INFO[s] = { line, cat: c, group: g.name };
 export const ALL = Object.keys(INFO);
+for (const g of CRYPTO_CAT.groups) for (const [s, line] of g.items) INFO[s] = { line, cat: CRYPTO_CAT, group: g.name, crypto: true };
 
 /** Catalog matches for a typed query: product names first, then companies whose line or group fits. */
 export function catalogMatches(q) {
@@ -174,3 +188,7 @@ export function catalogMatches(q) {
   }
   return out;
 }
+
+/** How a symbol is shown: coins without their "-USD". */
+export const label = (s) => String(s ?? "").replace(/-USD$/, "");
+export const isCrypto = (s) => /-USD$/.test(String(s ?? ""));

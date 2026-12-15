@@ -1,4 +1,4 @@
-import { ALL as CATALOG } from "./catalog.js";
+import { ALL as CATALOG, CRYPTO } from "./catalog.js";
 const PRE = location.search.includes("preseason");
 // ?live: the sample game moves every few seconds, so live updates can be previewed
 const LIVE = location.search.includes("live");
@@ -45,6 +45,7 @@ function raceSeries(week) {
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString();
 const NAMES = {
+  "BTC-USD": "Bitcoin", "ETH-USD": "Ethereum", "SOL-USD": "Solana", "XRP-USD": "XRP", "DOGE-USD": "Dogecoin", "ADA-USD": "Cardano", "AVAX-USD": "Avalanche", "LINK-USD": "Chainlink",
   AAPL: "Apple Inc.", NVDA: "NVIDIA Corporation", TSLA: "Tesla, Inc.", SPY: "SPDR S&P 500 ETF Trust",
   AMD: "Advanced Micro Devices, Inc.", MSFT: "Microsoft Corporation", AMZN: "Amazon.com, Inc.", META: "Meta Platforms, Inc.",
   GOOGL: "Alphabet Inc. Class A", PLTR: "Palantir Technologies Inc.", NFLX: "Netflix, Inc.", KO: "The Coca-Cola Company",
@@ -59,7 +60,18 @@ for (const sym of CATALOG) if (!PX[sym]) {
   const price = 8 + (h % 480) + (h % 97) / 100, move = ((h % 1300) - 650) / 10000;
   PX[sym] = [+price.toFixed(2), +(price / (1 + move)).toFixed(2)];
 }
+Object.assign(PX, { "BTC-USD": [97412.55, 95880.1], "ETH-USD": [3688.2, 3741.9], "SOL-USD": [214.37, 205.02], "XRP-USD": [2.41, 2.37],
+  "DOGE-USD": [0.392, 0.371], "ADA-USD": [1.04, 1.06], "AVAX-USD": [48.9, 46.2], "LINK-USD": [27.15, 26.6] });
 const watched = ["NVDA", "KO"];
+// sample split of each player's earnings into stocks and crypto, plus the breakdown card's figures
+const SPLIT = { me: 0.34, p2: 0.0, p3: 0.62, p4: -0.4 };
+const STATS = {
+  me: { daily: [["Mon", 1], ["Tue", 1], ["Wed", -1], ["Thu", 1], ["Fri", 1], ["Sat", -1]], trades: 11, wins: 7, sells: 9, best_day: 21.4, best_trade: 18.9, green_days: 4, days: 6, mix: { stocks: 58, crypto: 31, cash: 11 } },
+  p2: { daily: [["Mon", 1], ["Tue", -1], ["Wed", 1], ["Thu", 1], ["Fri", -1], ["Sat", -1]], trades: 4, wins: 2, sells: 3, best_day: 12.1, best_trade: 9.6, green_days: 3, days: 6, mix: { stocks: 92, crypto: 0, cash: 8 } },
+  p3: { daily: [["Mon", -1], ["Tue", 1], ["Wed", 1], ["Thu", -1], ["Fri", 1], ["Sat", -1]], trades: 17, wins: 9, sells: 14, best_day: 15.8, best_trade: 11.2, green_days: 3, days: 6, mix: { stocks: 30, crypto: 64, cash: 6 } },
+  p4: { daily: [["Mon", 1], ["Tue", -1], ["Wed", -1], ["Thu", 1], ["Fri", -1], ["Sat", -1]], trades: 6, wins: 2, sells: 5, best_day: 6.3, best_trade: 5.1, green_days: 2, days: 6, mix: { stocks: 71, crypto: 22, cash: 7 } },
+};
+const split = (id, v) => { const c = +(v * (SPLIT[id] ?? 0.3)).toFixed(2); return { stocks: +(v - c).toFixed(2), crypto: c }; };
 
 const stage = { id: 1, season_id: 1, number: 1, starts_on: "2026-12-07", ends_on: "2026-12-25", starting_cash: 1000, weekly_topup: 100, points_weight: 1, status: "active" };
 const season = { id: 1, number: 0, name: "Test season", starts_on: "2026-12-07", ends_on: "2027-02-26", status: "active" };
@@ -77,7 +89,9 @@ const positions = [
 ].map((p) => ({ ...p, name: NAMES[p.symbol], price: PX[p.symbol][0], prev_close: PX[p.symbol][1], value: +(p.qty * PX[p.symbol][0]).toFixed(2) }));
 const invested = positions.reduce((a, p) => a + p.value, 0);
 const cash = 316.35;
-const queued = [{ id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) }];
+const queued = [{ id: 91, symbol: "AMD", side: "buy", amount: 50, status: "queued", created_at: iso(now - 3600e3) },
+  { id: 92, symbol: "NVDA", side: "buy", amount: 40, status: "queued", at_price: 118.5, at_dir: "down", created_at: iso(now - 1800e3) },
+  { id: 93, symbol: "TSLA", side: "buy", amount: 60, status: "queued", at_price: 360, at_dir: "up", created_at: iso(now - 900e3) }];
 const deposits = 1100;
 const equity = +(cash + invested + 50).toFixed(2);
 
@@ -133,11 +147,13 @@ export const demo = {
     if (PRE) return { stage: null, me, week: null, clock: { is_open: false, next_open: "2026-12-14T14:30:00Z" }, account: null, positions: [], queued: [] };
     return {
       stage: { ...stage, week: 2, season }, me,
-      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } },
+      week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: "2026-12-20T22:00:00Z", base: 70.11, earnings: +(equity - deposits - 70.11 + drift).toFixed(2), next_topup: { amount: 100, at: "2026-12-20T22:00:00Z" } },
       clock: { is_open: !location.search.includes("closed"), next_close: iso(now + 3.2 * 3600e3), next_open: iso(now + 20 * 3600e3) },
       account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
       positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),
       queued, curve,
+      crypto_held: true,
+      split: { week: split("me", +(equity - deposits - 70.11 + drift).toFixed(2)), stage: split("me", +(equity - deposits + drift).toFixed(2)) },
       ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
         week: { n: 2, starts_at: iso(now - 3 * 86400e3), ends_at: iso(now + 1.3 * 86400e3), base: 0, earnings: 0, next_topup: { amount: 100, at: iso(now + 4 * 86400e3) } } } : {}),
     };
@@ -207,7 +223,7 @@ export const demo = {
       const end1 = p.series.filter(([t]) => t < "2026-12-12").at(-1)?.[1] ?? 0;
       p.weeks = [+end1.toFixed(2), +(p.now - end1).toFixed(2), null];
     });
-    ps.forEach((p) => { if (p.me) { p.now = +(p.now + drift).toFixed(2); } });
+    ps.forEach((p) => { if (p.me) { p.now = +(p.now + drift).toFixed(2); } p.split = split(p.id, p.now); p.stats = STATS[p.id]; });
     return { now: new Date(RACE_CUT + liveTicks * 60e3).toISOString(), week_now: 2, stage: { id: 1, number: 1, status: "active" }, week,
       starts_at: week ? "2026-12-14T14:30:00Z" : "2026-12-07T14:30:00Z", ends_at: week ? "2026-12-18T21:00:00Z" : "2026-12-25T21:00:00Z",
       players: ps.sort((a, b) => b.now - a.now) };
@@ -266,6 +282,7 @@ export const demo = {
     await wait(600);
     const [c] = PX[symbol] ?? [100];
     if (ex.stop || ex.target) EXITS[symbol] = { symbol, stop_price: ex.stop, target_price: ex.target, ref_price: c };
+    if (ex.at) return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 98, symbol, side: "buy", amount, status: "queued", at_price: ex.at, at_dir: ex.at < c ? "down" : "up" } };
     return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
   },
   async sell(symbol, o) {

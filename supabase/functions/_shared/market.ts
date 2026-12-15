@@ -76,12 +76,12 @@ export async function livePrice(symbol: string): Promise<{ price: number; source
   const now = Date.now() / 1000;
   try {
     const q = await finnhubQuote(symbol);
-    if (q?.c > 0 && q.t && now - q.t < 180) return { price: q.c, source: "finnhub", at: q.t };
+    if (q?.c > 0 && q.t && now - q.t < 90) return { price: q.c, source: "finnhub", at: q.t };
   } catch { /* fall through */ }
   try {
     const s = await getJSON(`https://data.alpaca.markets/v2/stocks/${encodeURIComponent(symbol)}/trades/latest?feed=iex`, AH);
     const t = Date.parse(s?.trade?.t) / 1000;
-    if (s?.trade?.p > 0 && now - t < 180) return { price: s.trade.p, source: "iex", at: t };
+    if (s?.trade?.p > 0 && now - t < 90) return { price: s.trade.p, source: "iex", at: t };
   } catch { /* none */ }
   return null;
 }
@@ -112,4 +112,49 @@ export async function bars(symbol: string, range: string) {
     b = b.filter((x) => x.t.slice(0, 10) === lastDay);
   }
   return b.map((x) => [x.t, x.c]);
+}
+
+/* ── crypto (Alpaca's free crypto data, around the clock) ── */
+const CRYPTO = "https://data.alpaca.markets/v1beta3/crypto/us";
+
+/** Latest snapshot per pair ("BTC/USD"): last trade, latest quote, today's and yesterday's daily bars. */
+export async function cryptoSnapshots(pairs: string[]): Promise<Record<string, any>> {
+  if (!pairs.length) return {};
+  const j = await getJSON(`${CRYPTO}/snapshots?symbols=${encodeURIComponent(pairs.join(","))}`, AH);
+  return j?.snapshots ?? j ?? {};
+}
+
+/** A crypto price fresh enough to trade on: the last trade, or the middle of the current quote. */
+export function cryptoPx(snap: any): { price: number; at: number } | null {
+  const now = Date.now() / 1000;
+  const t = snap?.latestTrade, q = snap?.latestQuote;
+  const tt = Date.parse(t?.t ?? 0) / 1000, qt = Date.parse(q?.t ?? 0) / 1000;
+  if (t?.p > 0 && now - tt < 90) return { price: Number(t.p), at: tt };
+  if (q?.bp > 0 && q?.ap > 0 && now - qt < 90) return { price: (Number(q.bp) + Number(q.ap)) / 2, at: qt };
+  return null;
+}
+
+export async function cryptoLive(pair: string) {
+  const s = (await cryptoSnapshots([pair]))[pair];
+  const p = cryptoPx(s);
+  return p ? { ...p, source: "crypto", snap: s } : null;
+}
+
+/** A quote in the same shape as Finnhub's, for the stock page. */
+export function cryptoQuote(snap: any) {
+  const px = cryptoPx(snap)?.price ?? Number(snap?.latestTrade?.p ?? 0);
+  const pc = Number(snap?.prevDailyBar?.c ?? 0);
+  return px > 0 ? { c: px, pc, d: pc ? px - pc : 0, dp: pc ? ((px - pc) / pc) * 100 : 0, o: Number(snap?.dailyBar?.o ?? 0),
+    h: Number(snap?.dailyBar?.h ?? 0), l: Number(snap?.dailyBar?.l ?? 0), t: Math.floor(Date.now() / 1000) } : null;
+}
+
+const CRANGES: Record<string, { tf: string; back: number }> = {
+  "1D": { tf: "5Min", back: 1 }, "1W": { tf: "1Hour", back: 7 }, "1M": { tf: "1Day", back: 31 },
+  "3M": { tf: "1Day", back: 92 }, "1Y": { tf: "1Week", back: 366 },
+};
+export async function cryptoBars(pair: string, range: string) {
+  const r = CRANGES[range] ?? CRANGES["1M"];
+  const start = new Date(Date.now() - r.back * 86400e3).toISOString();
+  const j = await getJSON(`${CRYPTO}/bars?symbols=${encodeURIComponent(pair)}&timeframe=${r.tf}&start=${start}&limit=10000`, AH);
+  return ((j?.bars?.[pair] ?? []) as { t: string; c: number }[]).map((x) => [x.t, x.c]);
 }
