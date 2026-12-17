@@ -3,6 +3,14 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.2.2 (17 December 2026): smoother sliders
+
+- The stop-loss / take-profit slider follows your finger to the cent instead of jumping in 0.5% steps (about $1.70 a
+  jump on a $340 stock). The scale is curved: more room near today's price for fine tweaks, quicker further out.
+  A light tick on each whole percent, a firmer one when it snaps to break even.
+- The "at a price" slider gets the same curved scale and whole-percent ticks.
+- Coins under $1: the price picker, quick picks and typed prices keep 4 decimals (they were rounded to cents).
+
 ## 1.2.1 (17 December 2026): stop-loss fixes and profit-lock stops
 
 **Fixes**
