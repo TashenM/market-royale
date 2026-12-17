@@ -84,7 +84,7 @@ const stages = [stage, ...[2, 3, 4].map((n) => ({ ...stage, id: n, number: n, st
 const positions = [
   { symbol: "NVDA", qty: 2.405, cost: 300 },
   { symbol: "AAPL", qty: 0.733, cost: 240 },
-  { symbol: "TSLA", qty: 0.468, cost: 150 },
+  { symbol: "TSLA", qty: 0.468, cost: 128 },
   { symbol: "SPY", qty: 0.2, cost: 139.2 },
 ].map((p) => ({ ...p, name: NAMES[p.symbol], price: PX[p.symbol][0], prev_close: PX[p.symbol][1], value: +(p.qty * PX[p.symbol][0]).toFixed(2) }));
 const invested = positions.reduce((a, p) => a + p.value, 0);

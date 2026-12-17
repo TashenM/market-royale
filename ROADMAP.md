@@ -9,6 +9,7 @@ Ideas agreed for later versions. Not built yet.
 - **Vaulted: short selling.** Considered for later stages; parked for now as too advanced and risky for beginners.
 - **Discord posts** (parked, revisit later). The app posts big moments (week results, stage winners, awards, lead
   changes) into the group's Discord channel through a Discord webhook.
+- **Trailing stop** (idea). A "Trail it" switch that moves the stop-loss up automatically as the price rises.
 - **Risk controls** (parked). Watch how players behave in Season 1 and adjust.
 - **Long-term investor award** (vaulted).
 - **Weekly backup** (optional).

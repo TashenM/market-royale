@@ -3,6 +3,29 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.2.1 (17 December 2026): stop-loss fixes and profit-lock stops
+
+**Fixes**
+- A stop-loss or take-profit could be blocked when a sell order was already waiting for the same stock (for example
+  "sell at $160 or higher"). They now always go through, and the waiting sell is cancelled with "Your stop-loss sold
+  it first."
+- Stop-loss and take-profit levels on coins under $1 (like Dogecoin) were rounded to cents, which could put a stop
+  above the price and sell straight away. They now keep 4 decimals.
+- No more zooming in when you tap twice quickly. Pinch-to-zoom still works.
+
+**Protect: locking in profit is clear**
+- The slider shows what you paid, with the stretch up to today's price in green.
+- When you own the stock, the cards lead with money against what you paid. A stop-loss above your buy price turns
+  green and says "Locks in profit"; at it, "Break even"; below it, "Limits your loss".
+- A Break even quick pick when you're up, and new stops start in the green.
+- "Up $32.10 on what you paid" under the name, a short guide the first time, and a pop-up when a stop sells at a gain:
+  "Your stop-loss sold TSLA and locked in +$24.10".
+- If the price moves while you're setting a level: "The price has moved to $X. Set your stop-loss below that."
+
+**Stop-loss warning**
+- While a stop-loss is on, a small note says the price isn't guaranteed (it sells at the next price seen, which can be
+  lower after a jump), with a tip for your situation.
+
 ## 1.2.0 (15 December 2026): crypto, price orders and a safer game
 
 **Crypto, 24/7**
