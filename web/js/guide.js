@@ -64,6 +64,10 @@ const TOURS = {
     { sel: ".rail", title: "Set your levels", text: "Drag the red marker for your stop-loss and the green marker for your take-profit." },
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
   ],
+  profit: () => [
+    { sel: ".rail-paid", title: "What you paid", text: "This line is your buy price. Everything between it and Now is profit." },
+    { sel: ".exitcard.stop", title: "Lock in a gain", text: "Put your stop-loss in the green and it only sells if the price drops back to it, so you keep that profit. Break even puts it right at what you paid.", done: "Done" },
+  ],
   limit: () => [
     { sel: ".limit .lp-price", title: "Your price", text: "Tap it to type a price, or nudge it with − and +. Below the live price waits for a dip; above waits for a climb." },
     { sel: ".limit .lp-rail", title: "Now and yours", text: "Where your price sits against the live price. Drag the dot to move it." },

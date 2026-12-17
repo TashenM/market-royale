@@ -12,11 +12,17 @@ the screen:
 - Your buy price isn't shown on the slider at all.
 - A stop can never go above today's price (that would just be selling now), and nothing says so.
 
-Fixes to make:
-- Mark "You paid $X" on the slider, and shade the stretch between your buy price and Now as the profit zone.
-- Lead each stop with what it locks in versus what you paid ("Locks in +$23.50"); keep the move from today smaller.
-- When you're up, add a "Break even" quick pick (stop at your buy price) next to −5%, −10%, −20%.
-- When you're down, one short line: your buy price is above today's price, so use Sell to get out now.
-- Guide: the Protect tour step mentions moving the stop up to lock in a gain.
+Made on the `next` branch (17 Dec):
+- The slider marks "You paid $X" and shades the stretch from there to Now green (your profit).
+- When you own the stock, both cards lead with money against what you paid: the stop-loss card turns green and
+  says "Locks in profit" once it sits above your buy price, "Break even" at it, "Limits your loss" below it.
+  The move from today's price is the small line underneath ("5% below now").
+- When you're up, a "Break even" quick pick replaces −20%, dragging snaps to your buy price, and a new stop starts
+  in the green (break even, or 10% below now if that's still a profit).
+- The slider zooms in when your buy price is close to today's, so the marker doesn't hide under the handle.
+- Header: "up $32.10 on what you paid" (or down) under the name.
+- One line explains it: in profit, set the stop in the green to lock in a gain; down, a stop can only limit the
+  loss, and Sell gets you out now.
+- A short two-step guide the first time you protect a stock you're up on.
 
 Idea (not decided): a trailing stop, a "Trail it" switch that moves the stop up automatically as the price rises.
