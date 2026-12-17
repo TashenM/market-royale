@@ -763,6 +763,7 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
       const lock = k === "stop" && on && vsPaid != null && (vsPaid > 0 || even);
       h.style.left = rx(v) + "%"; h.classList.toggle("off", !on); h.classList.toggle("lock", lock);
       card.classList.toggle("lock", lock);
+      if (k === "stop") rail.classList.toggle("locked", lock);
       if (k === "stop" && up) rail.querySelector(".z-lock").style.cssText = lock ? `left:${paidX}%;right:${100 - rx(v)}%` : "opacity:0";
       h.querySelector(".tag").textContent = pxMoney(px);
       rail.querySelector(`.z-${k}`).style.cssText = k === "stop" ? `left:${rx(v)}%;right:50%` : `left:50%;right:${100 - rx(v)}%`;

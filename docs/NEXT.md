@@ -43,4 +43,13 @@ Tested on the local database: buy, profit-lock stop set and moved up, a stop abo
 with a waiting sell (sold, waiting sell cancelled, stop cleared), take-profit, "sell at $X or higher" filling while a
 stop exists (stop cleared), partial sell keeping the stop with the cost shrinking in proportion, Dogecoin decimals.
 
+## No more double-tap zoom (17 Dec)
+
+Quick taps on buttons were zooming the page on phones. Double-tap zoom is now off across the app
+(touch-action: manipulation); pinch-to-zoom still works, and sliders and charts keep their own touch handling.
+Text boxes were already 16px or larger, so tapping into them doesn't zoom either.
+
+Also on Protect: when your stop locks in profit, the stretch between it and Now is grey (profit you'd give back)
+instead of red.
+
 Idea (not decided): a trailing stop, a "Trail it" switch that moves the stop up automatically as the price rises.
