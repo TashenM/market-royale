@@ -1582,3 +1582,12 @@ a { color: inherit; }
 
 /* in profit, the stretch between your stop and Now is profit you'd give back, not a loss: neutral, not red */
 .rail.is-up.locked .rail-track .z-stop { background: color-mix(in srgb, var(--ink-3) 38%, transparent); }
+
+/* stop-loss risk warning: small, amber, always there while a stop is on */
+.risk { margin: 12px 2px 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2);
+  background: color-mix(in srgb, #f5a524 9%, var(--surface-2)); border: 1px solid color-mix(in srgb, #f5a524 40%, transparent); }
+.risk[hidden], .rail-note[hidden] { display: none; }
+.risk > b { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; font-weight: 800; }
+.risk svg { width: 16px; height: 16px; flex: none; fill: none; stroke: #f5a524; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.risk p { margin: 3px 0 0; }
+.risk .risk-tip b { color: var(--ink); }

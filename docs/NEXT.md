@@ -52,4 +52,13 @@ Text boxes were already 16px or larger, so tapping into them doesn't zoom either
 Also on Protect: when your stop locks in profit, the stretch between it and Now is grey (profit you'd give back)
 instead of red.
 
+## Stop-loss risk warning (17 Dec)
+
+While a stop-loss is on (Protect screen and the buy ticket), a small amber note replaces the grey small print:
+"Your stop-loss price isn't guaranteed. We check every minute and sell at the next price we see. If the price jumps
+past your level, it sells below it." Plus one tip that fits:
+- stop within 2% of today's price: a normal dip could set it off, give it more room;
+- a stock: it can open well below the last close after news overnight, sell some before the close if you can't risk it;
+- a coin: coins can drop fast at any hour, holding less limits what a sudden drop can cost.
+
 Idea (not decided): a trailing stop, a "Trail it" switch that moves the stop up automatically as the price rises.

@@ -752,6 +752,11 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
     </div>
     ${up ? `<p class="rail-tip">You're in profit. Set your stop-loss in the green and it locks in a gain if the price drops back.</p>` : ""}
     ${down ? `<p class="rail-tip down">You're down on this one, so a stop-loss can only limit the loss. To get out now, use Sell.</p>` : ""}
+    <div class="risk" role="note">
+      <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 22 20.5H2z"/><path d="M12 10v4.5M12 17.4v.1"/></svg>Your stop-loss price isn't guaranteed</b>
+      <p>We check every minute and sell at the next price we see. If the price jumps past your level, it sells below it.</p>
+      <p class="risk-tip"></p>
+    </div>
     <p class="rail-note">Checked every minute${isCrypto(symbol) ? ", day and night" : " while the market is open"}. When the price reaches a level, all your ${L(symbol)} sells at the price at that moment.</p>`;
   const rail = host.querySelector(".rail");
   const draw = () => {
@@ -791,6 +796,14 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
       }
       card.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", on && Math.abs(pickVal(b.dataset.p === "even" ? "even" : Number(b.dataset.p)) - v) < 0.001));
     }
+    // the warning shows while a stop-loss is on, with a tip that fits the situation
+    const risk = host.querySelector(".risk"), stopOn = st.stop != null;
+    risk.hidden = !stopOn; host.querySelector(".rail-note").hidden = stopOn;
+    if (stopOn) risk.querySelector(".risk-tip").innerHTML = `<b>Tip:</b> ${st.stop > -2
+      ? "your stop is very close to today's price, so a normal dip could set it off. Give it more room."
+      : isCrypto(symbol)
+        ? `coins can drop fast at any hour. Holding less ${L(symbol)} limits what a sudden drop can cost you.`
+        : "a stock can open well below the last close, after news overnight. If you can't risk that, sell some before the market closes."}`;
     onChange?.(get());
   };
   const get = () => ({
