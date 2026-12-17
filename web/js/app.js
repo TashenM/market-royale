@@ -84,7 +84,10 @@ async function start() {
       // your stop-loss or take-profit went through: say so wherever you are
       const fired = await db.recentExits(exitsSince).catch(() => []);
       for (const o of fired) {
-        toast(`Your ${o.fill_source === "stop" ? "stop-loss" : "take-profit"} sold ${String(o.symbol).replace(/-USD$/, "")}${o.realized != null ? ` (${Number(o.realized) >= 0 ? "+" : "−"}$${Math.abs(Number(o.realized)).toFixed(2)})` : ""}`);
+        const sym = String(o.symbol).replace(/-USD$/, ""), r = o.realized != null ? Number(o.realized) : null;
+        const amt = r != null ? `$${Math.abs(r).toFixed(2)}` : "";
+        toast(o.fill_source === "stop" && r != null && r > 0.004 ? `Your stop-loss sold ${sym} and locked in +${amt}`
+          : `Your ${o.fill_source === "stop" ? "stop-loss" : "take-profit"} sold ${sym}${r != null ? ` (${r >= 0 ? "+" : "−"}${amt})` : ""}`);
         exitsSince = o.filled_at;
       }
       if (state.home) state.home.stale = true;

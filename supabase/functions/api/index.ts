@@ -150,8 +150,9 @@ async function refPrice(symbol: string): Promise<number | null> {
 }
 function exitError(stop: number | null, target: number | null, ref: number | null): string | null {
   if (!ref) return "We couldn't get a price to check your stop-loss against. Try again in a minute.";
-  if (stop != null && stop >= ref) return `Your stop-loss has to be below the current price of $${ref.toFixed(2)}.`;
-  if (target != null && target <= ref) return `Your take-profit has to be above the current price of $${ref.toFixed(2)}.`;
+  const p = ref < 1 ? ref.toFixed(4) : ref.toFixed(2);
+  if (stop != null && stop >= ref) return `The price has moved to $${p}. Set your stop-loss below that.`;
+  if (target != null && target <= ref) return `The price has moved to $${p}. Set your take-profit above that.`;
   return null;
 }
 

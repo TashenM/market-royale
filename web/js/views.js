@@ -5,7 +5,7 @@ const L = (s) => esc(label(s));
 import { brand, markSVG, wordmarkSVG, heroChartSVG } from "./brand.js";
 import { runSheetGuide, replayGuide } from "./guide.js";
 import { CONFIG } from "./config.js";
-import { esc, money, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
+import { esc, money, pxMoney, roundPx, signed, pct, tone, shares, ordinal, suffix, time, day, dateShort, whenOpens, initials } from "./fmt.js";
 import { icon, toast, sheet, chart, countUp, liveChange, burst, slider, symColor, theme } from "./ui.js";
 
 export const state = { home: null, user: null, counted: false, scope: "week" };
@@ -709,7 +709,9 @@ const SHIELD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 
 /** The protect panel: a price rail with two handles and what each would mean in dollars. Returns get()/set(). */
 function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
-  const st = { stop: initial?.stop ?? null, target: initial?.target ?? null }; // percent moves from now, or null when off
+  // percent moves from now, or null when off; a saved level the price has since passed comes back just inside "Now"
+  const st = { stop: initial?.stop != null ? Math.min(initial.stop, -RAIL.step) : null,
+               target: initial?.target != null ? Math.max(initial.target, RAIL.step) : null };
   // what you paid per share, as a move from today's price (negative = you're up)
   const paidPct = paid && stake ? (paid / stake - 1) * 100 : null;
   const paidPx = paidPct != null ? price * (1 + paidPct / 100) : null;
@@ -730,8 +732,8 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
   host.innerHTML = `
     <div class="rail${up ? " is-up" : ""}" data-nodrag>
       <div class="rail-track">${up ? `<i class="z-profit" style="left:${paidX}%;right:50%"></i><i class="z-lock"></i>` : ""}<i class="z-stop"></i><i class="z-target"></i></div>
-      ${paidPct != null ? `<div class="rail-paid ${up ? "up" : down ? "down" : ""}" style="left:${paidX}%">${paidLabel ? `<span>You paid</span><b>${money(paidPx)}</b>` : ""}</div>` : ""}
-      <div class="rail-now" style="left:50%"><span>Now</span><b>${money(price)}</b></div>
+      ${paidPct != null ? `<div class="rail-paid ${up ? "up" : down ? "down" : ""}" style="left:${paidX}%">${paidLabel ? `<span>You paid</span><b>${pxMoney(paidPx)}</b>` : ""}</div>` : ""}
+      <div class="rail-now" style="left:50%"><span>Now</span><b>${pxMoney(price)}</b></div>
       <button class="rail-h stop" data-h="stop" aria-label="Stop-loss level"><span class="tag"></span></button>
       <button class="rail-h target" data-h="target" aria-label="Take-profit level"><span class="tag"></span></button>
     </div>
@@ -762,14 +764,14 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
       h.style.left = rx(v) + "%"; h.classList.toggle("off", !on); h.classList.toggle("lock", lock);
       card.classList.toggle("lock", lock);
       if (k === "stop" && up) rail.querySelector(".z-lock").style.cssText = lock ? `left:${paidX}%;right:${100 - rx(v)}%` : "opacity:0";
-      h.querySelector(".tag").textContent = money(px);
+      h.querySelector(".tag").textContent = pxMoney(px);
       rail.querySelector(`.z-${k}`).style.cssText = k === "stop" ? `left:${rx(v)}%;right:50%` : `left:50%;right:${100 - rx(v)}%`;
       rail.querySelector(`.z-${k}`).classList.toggle("off", !on);
       card.classList.toggle("off", !on);
       card.querySelector(".switch").setAttribute("aria-checked", on);
       const fromNow = `${Math.abs(v).toFixed(Math.abs(v) % 1 ? 1 : 0)}% ${v < 0 ? "below" : "above"} now`;
       const pctTxt = `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(Math.abs(v) % 1 ? 1 : 0)}%`;
-      const dollars = stake * v / 100;
+      const dollars = stake * v / 100;  // money, not a price
       const pctEl = card.querySelector(".ec-pct");
       pctEl.classList.toggle("money", on && vsPaid != null);
       if (!on) {
@@ -779,11 +781,11 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
       } else if (vsPaid != null) {
         // you own it: say what it means for your money
         pctEl.textContent = even ? "$0.00" : signed(vsPaid);
-        card.querySelector(".ec-px").textContent = `Sells at ${money(px)}`;
+        card.querySelector(".ec-px").textContent = `Sells at ${pxMoney(px)}`;
         card.querySelector(".ec-out").innerHTML = `<b>${k === "target" ? "Takes your profit" : even ? "Break even" : lock ? "Locks in profit" : "Limits your loss"}</b><br>${fromNow}`;
       } else {
         pctEl.textContent = pctTxt;
-        card.querySelector(".ec-px").textContent = `Sells at ${money(px)}`;
+        card.querySelector(".ec-px").textContent = `Sells at ${pxMoney(px)}`;
         card.querySelector(".ec-out").innerHTML = `About <b>${signed(dollars)}</b> on this buy`;
       }
       card.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", on && Math.abs(pickVal(b.dataset.p === "even" ? "even" : Number(b.dataset.p)) - v) < 0.001));
@@ -791,8 +793,8 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
     onChange?.(get());
   };
   const get = () => ({
-    stop: st.stop != null ? Math.round(price * (1 + st.stop / 100) * 100) / 100 : null,
-    target: st.target != null ? Math.round(price * (1 + st.target / 100) * 100) / 100 : null,
+    stop: st.stop != null ? roundPx(price * (1 + st.stop / 100)) : null,
+    target: st.target != null ? roundPx(price * (1 + st.target / 100)) : null,
     stopPct: st.stop, targetPct: st.target,
   });
   // dragging: snaps to half-percent steps with a light tick on each step
@@ -1124,20 +1126,21 @@ export function protectSheet({ symbol, name, price, pos, exits, after, order }) 
   // a waiting buy with a price is protected from that price; a plain waiting buy from the live price
   if (!pos && order?.at_price) price = Number(order.at_price);
   // when you're up, start the stop in the green: at break even, or 10% below now if that's still above what you paid
-  const upBy = pos && Number(pos.cost) > 0 ? (Number(pos.cost) / Number(pos.value) - 1) * 100 : 0;
+  const worth = pos ? Number(pos.qty) * price : 0;   // valued at this screen's price
+  const upBy = pos && Number(pos.cost) > 0 ? (Number(pos.cost) / worth - 1) * 100 : 0;
   const initial = exits ? { stop: pctOf(Number(exits.stop_price), price), target: pctOf(Number(exits.target_price), price) }
     : { stop: upBy <= -RAIL.step ? Math.max(upBy, -10) : -10, target: 20 };
   const unit = isCrypto(symbol) ? label(symbol) : "shares";
   sheet((el, close) => {
     el.classList.add("deck"); el.dataset.side = "buy";
     el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
-      <div class="deck-head">${tile(symbol)}<div class="min"><h2>Protect ${L(symbol)}</h2><p class="sub">${pos ? `${money(pos.value)} worth${Number(pos.cost) > 0 ? `, <span class="${tone(pos.value - pos.cost)}">${pos.value - pos.cost >= 0 ? "up" : "down"} ${money(Math.abs(pos.value - pos.cost))}</span> on what you paid` : `, ${shares(pos.qty)} ${unit}`}`
+      <div class="deck-head">${tile(symbol)}<div class="min"><h2>Protect ${L(symbol)}</h2><p class="sub">${pos ? `${money(worth)} worth${Number(pos.cost) > 0 ? `, <span class="${tone(worth - pos.cost)}">${worth - pos.cost >= 0 ? "up" : "down"} ${money(Math.abs(worth - pos.cost))}</span> on what you paid` : `, ${shares(pos.qty)} ${unit}`}`
           : `Waiting buy of ${money(order?.amount)}. Starts once it fills.`}</p></div>
-        <div class="deck-px"><b class="num">${money(price)}</b><span class="muted">${pos || !order?.at_price ? "now" : "your price"}</span></div></div>
+        <div class="deck-px"><b class="num">${pxMoney(price)}</b><span class="muted">${pos || !order?.at_price ? "now" : "your price"}</span></div></div>
       <div class="protect"></div>
       <p class="amount-note err"></p>
       <div class="deck-actions">${exits ? `<button class="btn alt" data-a="remove">Remove</button>` : ""}<button class="btn" data-a="save">Save</button></div>`;
-    const panel = protectPanel(el.querySelector(".protect"), { symbol, price, stake: Number(pos ? pos.value : order?.amount ?? 100), paid: pos ? Number(pos.cost) : null, initial });
+    const panel = protectPanel(el.querySelector(".protect"), { symbol, price, stake: pos ? Number(pos.qty) * price : Number(order?.amount ?? 100), paid: pos ? Number(pos.cost) : null, initial });
     if (el.querySelector(".rail-paid.up")) setTimeout(() => runSheetGuide("profit"), 100);
     el.querySelector('[data-a="save"]').onclick = () => go(panel.get());
     el.querySelector('[data-a="remove"]')?.addEventListener("click", () => go({ stop: null, target: null }));

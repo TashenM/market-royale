@@ -3,6 +3,9 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export const money = (n) => (n == null || isNaN(n) ? "—" : usd.format(Number(n)).replace("-", "−"));
+// a price: coins under $1 keep 4 decimals (Dogecoin is about $0.05)
+export const pxMoney = (n) => (n != null && Number(n) > 0 && Number(n) < 1 ? "$" + Number(n).toFixed(4) : money(n));
+export const roundPx = (n) => (n < 1 ? Math.round(n * 1e4) / 1e4 : Math.round(n * 100) / 100);
 export const money0 = (n) => usd0.format(Math.round(Number(n) || 0));
 export const signed = (n) => {
   const v = Number(n) || 0;

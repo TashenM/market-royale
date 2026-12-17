@@ -25,4 +25,22 @@ Made on the `next` branch (17 Dec):
   loss, and Sell gets you out now.
 - A short two-step guide the first time you protect a stock you're up on.
 
+## Checked end to end (17 Dec): two real bugs fixed on `next`
+
+- **A stop-loss or take-profit could be blocked.** If a sell order was already waiting for the same stock (for
+  example "sell at $160 or higher"), the automatic sell was refused every minute, so the stop never went through.
+  Now stops and take-profits always go through, and any other waiting sell for that stock is cancelled with
+  "Your stop-loss sold it first."
+- **Cheap coins: levels were rounded to cents.** For Dogecoin (~$0.05) a stop just under the price could round up
+  above it and sell straight away. Levels now keep 4 decimals under $1, the check runs on the rounded level, and the
+  Protect screen shows 4 decimals for those coins.
+- Smaller: "what you paid" now uses your exact buy price (cost ÷ shares) against the screen's price; a saved level
+  the price has since passed reopens just inside "Now" instead of on the wrong side; the error when the price moves
+  while you're setting it reads "The price has moved to $X. Set your stop-loss below that."; when a stop sells at a
+  gain the pop-up says "Your stop-loss sold TSLA and locked in +$24.10".
+
+Tested on the local database: buy, profit-lock stop set and moved up, a stop above the price refused, stop firing
+with a waiting sell (sold, waiting sell cancelled, stop cleared), take-profit, "sell at $X or higher" filling while a
+stop exists (stop cleared), partial sell keeping the stop with the cost shrinking in proportion, Dogecoin decimals.
+
 Idea (not decided): a trailing stop, a "Trail it" switch that moves the stop up automatically as the price rises.
