@@ -921,6 +921,16 @@ function insightsHtml(d, symbol, price) {
         A whole day is usually ${fmtBig(v.avg_day)}. Counts every US exchange, about 15 minutes behind.</p>`));
   }
 
+  // Coins: say why there's no volume, and where to find it
+  if (crypto) {
+    const tv = `https://www.tradingview.com/symbols/${encodeURIComponent(label(symbol))}USD/`;
+    out.push(`<div class="ins ins-note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+      <p><b>No volume for coins.</b> They trade on many exchanges worldwide and we only see one, so the number would mislead.
+        <a href="${tv}" target="_blank" rel="noopener noreferrer">See ${L(symbol)} on TradingView<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"/></svg></a></p>
+    </div>`);
+  }
+
   // Trend
   const t = d.trend;
   if (t) {

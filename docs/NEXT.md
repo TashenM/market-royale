@@ -32,7 +32,9 @@ A new **Insights** panel under "Today", written for someone looking at a stock f
 - **Volume:** shares traded today so far, "Busy / Normal / Quiet · 1.4× usual" compared with a normal day *by this
   time of day* (volume is heavy at the open and close, so comparing with a whole day would mislead), a small chart of
   today vs a normal day, and a one-line meaning. Full market (every US exchange), about 15 minutes behind. Not shown
-  for coins (only one exchange's volume is available for them, which would mislead).
+  for coins (only one exchange's volume is available for them, which would mislead). In its place, coins get a short
+  note: "No volume for coins. They trade on many exchanges worldwide and we only see one, so the number would
+  mislead." with a link "See BTC on TradingView ↗" (tradingview.com/symbols/BTCUSD/, opens in a new tab).
 - **Trend:** Uptrend / Downtrend / Mixed from the 50-day and 200-day averages, with 1W, 1M, 3M, YTD, 1Y.
 - **Past year:** where the price sits between the year's low and high, and how far below the high.
 - **How bumpy:** Calm / Steady / Lively / Wild from the usual daily move, compared with the market, with the
