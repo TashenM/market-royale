@@ -206,9 +206,25 @@ function coach(steps) {
     let i = 0, target = null;
     requestAnimationFrame(() => ov.classList.add("on"));
 
+    // while the guide is open the page behind it can't be scrolled by hand, so highlights stay where they belong
+    const inBubble = (e) => bub.contains(e.target);
+    const stopTouch = (e) => { if (!inBubble(e)) e.preventDefault(); };
+    const stopKeys = (e) => { if ([" ", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key) && !inBubble(e)) e.preventDefault(); };
+    window.addEventListener("touchmove", stopTouch, { passive: false });
+    window.addEventListener("wheel", stopTouch, { passive: false });
+    window.addEventListener("keydown", stopKeys);
+    // screens redraw (live prices, data arriving): keep the highlight on the current element and in step with it
+    let raf = 0;
+    const follow = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => place(false)); };
+    window.addEventListener("scroll", follow, { passive: true });
+    const keep = setInterval(() => place(false), 300);
+
     const close = () => {
       ov.classList.remove("on");
       window.removeEventListener("resize", place);
+      window.removeEventListener("touchmove", stopTouch); window.removeEventListener("wheel", stopTouch);
+      window.removeEventListener("keydown", stopKeys); window.removeEventListener("scroll", follow);
+      clearInterval(keep); cancelAnimationFrame(raf);
       setTimeout(() => { ov.remove(); resolve(); }, 260);
     };
     const show = async () => {
@@ -237,7 +253,11 @@ function coach(steps) {
       place();
       inner.querySelector(".gd-next").focus({ preventScroll: true });
     };
-    function place() {
+    let lastKey = "";
+    function place(animate = true) {
+      // the element may have been redrawn since this step started: find it again
+      const sel = steps[i]?.sel;
+      if (sel && (!target || !target.isConnected)) target = document.querySelector(sel);
       const vw = innerWidth, vh = innerHeight, pad = 8;
       const bw = Math.min(330, vw - 32);
       bub.style.width = bw + "px";
@@ -264,6 +284,9 @@ function coach(steps) {
       r.width = Math.max(...rects.map((x) => x.right)) - r.left; r.height = Math.max(...rects.map((x) => x.bottom)) - r.top;
       const sx = Math.max(6, r.left - pad), sy = Math.max(6, r.top - pad);
       const sw = Math.min(vw - 12, r.width + pad * 2), sh = Math.min(vh - 12, r.height + pad * 2);
+      const key = [i, sx, sy, sw, sh, vw, vh].map(Math.round).join(",");
+      if (!animate && key === lastKey) return;   // nothing moved
+      lastKey = key;
       spot.style.cssText = `left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;border-radius:${Math.min(22, sh / 2)}px`;
       // bubble above or below, whichever has more room, with space left for the arrow
       const bh = bub.offsetHeight, gap = 64;
@@ -288,7 +311,9 @@ function coach(steps) {
       svg.innerHTML = `<path class="gd-a" d="${d}"/><path class="gd-h" d="M${h1} L${end.x},${end.y} L${h2}"/>`;
       const a = svg.querySelector(".gd-a");
       const len = a.getTotalLength();
-      a.style.strokeDasharray = len; a.style.strokeDashoffset = len;
+      a.style.strokeDasharray = len;
+      if (!animate) { a.style.strokeDashoffset = "0"; return; }   // following a moved element: no redraw animation
+      a.style.strokeDashoffset = len;
       requestAnimationFrame(() => { a.style.transition = "stroke-dashoffset .5s cubic-bezier(.3,.7,.3,1) .12s"; a.style.strokeDashoffset = "0"; });
     }
     window.addEventListener("resize", place);
