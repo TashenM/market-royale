@@ -760,12 +760,12 @@ function holdingsHtml(h, ex) {
   const list = h.positions
     .filter((p) => hold.filter === "all" || (hold.filter === "crypto") === isCrypto(p.symbol))
     .map((p) => ({ p, s: holdStats(p, h), e: ex[p.symbol] ?? null }))
-    .sort((a, b) => hold.sort === "gain" ? b.s.gain - a.s.gain : hold.sort === "today" ? (b.s.todayPct ?? -1e9) - (a.s.todayPct ?? -1e9) : b.s.value - a.s.value);
+    .sort((a, b) => hold.sort === "gain" ? b.s.gain - a.s.gain : hold.sort === "today" ? (b.s.today ?? -1e9) - (a.s.today ?? -1e9) : b.s.value - a.s.value);   // by the $ shown, like Profit
   const seg = (k, opts) => `<div class="hseg" role="group">${opts.map(([v, l]) => `<button data-h${k}="${v}" aria-pressed="${hold[k] === v}">${l}</button>`).join("")}</div>`;
   return `
     ${holdSummary(h)}
-    <div class="hbar">${kinds.size > 1 ? seg("filter", [["all", "All"], ["stock", "Stocks"], ["crypto", "Crypto"]]) : "<span></span>"}
-      ${seg("sort", [["value", "Value"], ["gain", "Profit"], ["today", "Today"]])}</div>
+    ${h.positions.length > 1 ? `<div class="hbar">${kinds.size > 1 ? seg("filter", [["all", "All"], ["stock", "Stocks"], ["crypto", "Crypto"]]) : "<span></span>"}
+      ${seg("sort", [["value", "Value"], ["gain", "Profit"], ["today", "Today"]])}</div>` : ""}
     <ul class="rows hlist">${list.map(({ p, s, e }) => holdRow(p, s, e)).join("")}</ul>`;
 }
 
@@ -778,8 +778,12 @@ function holdRow(p, s, e) {
       <div class="min"><div class="t1">${L(p.symbol)}<span class="pos-tick" aria-hidden="true"></span>
           ${stop != null ? `<i class="hb ${lock ? "lock" : "stop"}" title="${lock ? "Stop-loss locks in profit" : "Stop-loss set"}">${HB_STOP}</i>` : ""}
           ${target != null ? `<i class="hb target" title="Take-profit set">${HB_TARGET}</i>` : ""}</div>
-        <div class="t2">${s.todayPct != null ? `<span class="${tone(s.todayPct)}" data-today>${pct(s.todayPct)} today</span>` : `${shares(s.qty)} ${crypto ? L(p.symbol) : "shares"}`}</div></div>
-      <div><div class="r1" data-v>${money(s.value)}</div><div class="r2"><span class="chip ${tone(s.gain)}" data-g>${signed(s.gain)} ${pct(s.gp)}</span></div></div>
+        <div class="t2">${hold.sort === "value"
+          ? (s.todayPct != null ? `<span class="${tone(s.todayPct)}" data-today>${pct(s.todayPct)} today</span>` : `${shares(s.qty)} ${crypto ? L(p.symbol) : "shares"}`)
+          : `Worth ${money(s.value)}`}</div></div>
+      ${hold.sort === "gain" ? `<div><div class="r1 ${tone(s.gain)}">${signed(s.gain)}</div><div class="r2"><span class="chip ${tone(s.gain)}">${pct(s.gp)} profit</span></div></div>`
+        : hold.sort === "today" ? `<div><div class="r1 ${tone(s.today ?? 0)}">${s.today != null ? signed(s.today) : "–"}</div><div class="r2"><span class="chip ${tone(s.todayPct ?? 0)}">${s.todayPct != null ? `${pct(s.todayPct)} today` : "No move yet"}</span></div></div>`
+        : `<div><div class="r1" data-v>${money(s.value)}</div><div class="r2"><span class="chip ${tone(s.gain)}" data-g>${signed(s.gain)} ${pct(s.gp)}</span></div></div>`}
       <svg class="hchev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     ${open ? holdDetail(p, s, stop, target, lock) : ""}
