@@ -34,8 +34,14 @@ const TOURS = {
     { sel: ".weekstrip", title: "This week", text: "Stocks trade Monday to Friday. Market holidays and early closes are marked here." },
     { sel: "[data-hours]", title: "Trading hours", text: "When stocks and crypto trade, and when the week ends." },
     { sel: "[data-rankcard] .radar", title: "Where you stand", text: "How much you need to move up a rank, and how close the player behind you is." },
+    { sel: ".pospre", title: "Positions", text: "Your biggest positions. Tap Manage to see them all and act on them." },
     { sel: '.tabs a[href="#/trade"]', title: "Trade", text: "Search for a stock and buy it here." },
     { title: "You're ready", text: opensLine(), done: "Done" },
+  ],
+  positions: () => [
+    { sel: ".hsum", title: "At a glance", text: "What you've put in, what it's worth now, your profit and today's move." },
+    { sel: ".hbar", title: "Sort and filter", text: "Sort by value, profit or today's move." },
+    { sel: ".hlist .hrow", title: "Tap one to manage it", text: "See today's chart, your numbers and your stop-loss, then buy more, sell or protect it right here.", done: "Done" },
   ],
   ladder: () => [
     { sel: ".race-chart", title: "The race", text: "Everyone's earnings over the week. Drag across the chart to see any moment." },
@@ -52,6 +58,9 @@ const TOURS = {
   stock: () => [
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
     { sel: '[data-act="buy"]', title: "Buy", text: "Tap Buy to choose how much to spend." },
+  ],
+  insights: () => [
+    { sel: ".insights .ins", title: "Insights", text: "Volume, trend and the past year at a glance, each with a line on what it means. Scroll down for earnings, analysts and news.", done: "Got it" },
   ],
   deck: () => [
     { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },

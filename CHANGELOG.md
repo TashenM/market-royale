@@ -3,6 +3,30 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.3.0 (18 December 2026): Positions and Insights
+
+**Positions**
+- A new Positions screen, the place to watch and manage everything you own. The dashboard shows your three biggest
+  with "Manage all 5 positions"; tap one to jump straight to it.
+- At the top: invested, worth now, profit and today. Sort by value, profit or today; filter stocks or crypto.
+- Each position shows its value, profit, today's move, and whether a stop-loss (green when it locks in profit) or
+  take-profit is set. Tap one to open it: today's chart with what you paid and your levels marked, average buy price,
+  shares, % of your money, how long you've held it, your stop-loss and take-profit with how far away they are, and
+  Buy more, Sell and Protect right there.
+
+**Insights on the stock page**
+- Volume: shares traded today against a normal day at the same time of day (Busy / Normal / Quiet), counting every
+  US exchange, about 15 minutes behind. Coins say why there's no volume and link to TradingView.
+- Trend (above or below the 50-day and 200-day averages) with 1W, 1M, 3M, YTD and 1Y; where the price sits in the
+  past year; how bumpy it usually is; next earnings and the last four results; what analysts say; key numbers; and
+  the three latest headlines.
+- Loads on its own after the page is up and only when you scroll near it, cached so each stock is fetched at most
+  every few minutes. Nothing added to the every-minute job.
+
+**Guide**
+- A short tour of the Positions screen, a step on the dashboard for the Positions card, and a one-time pointer to
+  Insights.
+
 ## 1.2.2 (17 December 2026): smoother sliders
 
 - The stop-loss / take-profit slider follows your finger to the cent instead of jumping in 0.5% steps (about $1.70 a
