@@ -2,7 +2,7 @@
 import { db } from "./data.js";
 import { CONFIG } from "./config.js";
 import { icon, theme, startLogos, toast } from "./ui.js";
-import { state, signIn, home, trade, stock, activity } from "./views.js";
+import { state, signIn, home, trade, stock, activity, positions } from "./views.js";
 import { ladderScreen } from "./exchange.js";
 import { runGuide } from "./guide.js";
 import { esc } from "./fmt.js";
@@ -16,6 +16,7 @@ const routes = [
   [/^#\/trade$/, trade, "trade"],
   [/^#\/stock\/([A-Za-z.\-]+)$/, (el, p) => stock(el, p), "trade", (m) => ({ symbol: m[1] })],
   [/^#\/activity$/, activity, "activity"],
+  [/^#\/positions(?:\/([A-Za-z.\-]+))?$/, (el, p) => positions(el, p), "home", (m) => ({ symbol: m[1] })],
 ];
 
 function tabs(current) {
@@ -36,7 +37,7 @@ async function render() {
     window.scrollTo(0, 0);
     try {
       await view(root.querySelector("main"), params ? params(m) : {});
-      runGuide(hash.startsWith("#/stock/") ? "stock" : tab);
+      runGuide(hash.startsWith("#/stock/") ? "stock" : hash.startsWith("#/positions") ? "positions" : tab);
     }
     catch (e) {
       console.error(e);

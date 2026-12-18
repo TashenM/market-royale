@@ -2,10 +2,14 @@
 
 Collected after 1.2.2. Nothing here is live yet: ship together when the go-ahead is given.
 
-## Holdings on the dashboard (18 Dec, mockup on `next`)
+## Positions: a screen to manage what you own (18 Dec, mockup on `next`)
 
 The list at the bottom of "Your money" only showed value, total gain and shares, and tapping jumped to the stock page.
-It becomes its own **Holdings** panel under "Your money" (which keeps the split bar and legend):
+It becomes a **Positions** screen (`#/positions`), the go-to place to watch and manage what you own, so the
+dashboard stays short however much you hold:
+- **Dashboard card "Positions":** your three biggest, "5 open ›" in the header and a "Manage all 5 positions" button.
+  Tapping one of the three opens the Positions screen with that one already open.
+- **Positions screen** (back button, Home tab stays lit), with:
 - **Summary strip:** Invested, Worth now, Profit ($ and %), Today.
 - **Filter** All / Stocks / Crypto (only when you hold both) and **sort** by Value, Profit or Today.
 - **Rows:** value, profit chip ($ and % on what you paid), today's move, and small markers when a stop-loss (green
@@ -19,5 +23,5 @@ To make it real:
 - `my_home` positions: add `since` (first filled buy of that symbol in the current stage).
 - Exits: the app reads all your own levels in one go (`db.allExits`, already allowed by the existing rules).
 - Chart: loads today's line only for the open row, so no extra cost per minute.
-- Guide: a home tour step on Holdings ("Tap one to see how it's doing and act on it"); check highlights still line
-  up now that the list moved.
+- Guide: a home tour step on the Positions card, and a short Positions tour (at a glance, sort and filter, tap one
+  to manage it). Check the other home highlights still line up now that the list moved.

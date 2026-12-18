@@ -261,8 +261,7 @@ export async function home(root, opts = {}) {
       ${h.positions.length ? "" : `<div class="empty" style="margin-top:10px"><b>Nothing bought yet</b>You have ${money(a.cash)} to spend. Pick a stock and buy any amount from $1.</div>
            <a class="btn block" href="#/trade" style="margin-top:14px">Find a stock</a>`}
     </section>
-    ${h.positions.length ? `<section class="panel holdings" data-holdings>${holdingsHtml(h, {})}</section>` : ""}`;
-  if (h.positions.length) wireHoldings(root, h, () => home(root));
+    ${h.positions.length ? positionsPreview(h) : ""}`;
 
   const earnEl = root.querySelector("[data-earn]"), subEl = root.querySelector("[data-sub]");
   let cur = { h, ladder, spy, day }, shown = null, lastPlace = null;
@@ -688,7 +687,46 @@ export async function stock(root, { symbol }) {
   root.querySelector('[data-act="protect"]')?.addEventListener("click", () => protectSheet({ symbol, name: q.name, price, pos, exits, after: again, order: waitBuy }));
 }
 
-/* ---------- Holdings: everything you own, with what it's doing ---------- */
+/* ---------- Positions: everything you own, with what it's doing ---------- */
+
+/** Dashboard card: your three biggest positions, and the way into the Positions screen. */
+function positionsPreview(h) {
+  const n = h.positions.length, top = [...h.positions].sort((a, b) => Number(b.value) - Number(a.value)).slice(0, 3);
+  return `<section class="panel pospre">
+    <a class="panel-h pospre-h" href="#/positions"><h2>Positions</h2><span class="muted">${n} open<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    <ul class="rows">${top.map((p) => {
+      const s = holdStats(p, h);
+      return `<li><a class="row" href="#/positions/${esc(p.symbol)}" data-pos="${esc(p.symbol)}">${tile(p.symbol)}
+        <div class="min"><div class="t1">${L(p.symbol)}<span class="pos-tick" aria-hidden="true"></span></div>
+          <div class="t2">${s.todayPct != null ? `<span class="${tone(s.todayPct)}" data-today>${pct(s.todayPct)} today</span>` : `${shares(s.qty)} ${isCrypto(p.symbol) ? L(p.symbol) : "shares"}`}</div></div>
+        <div><div class="r1" data-v>${money(s.value)}</div><div class="r2"><span class="chip ${tone(s.gain)}" data-g>${signed(s.gain)} ${pct(s.gp)}</span></div></div></a></li>`;
+    }).join("")}</ul>
+    <a class="btn alt block pospre-go" href="#/positions">${n > 3 ? `Manage all ${n} positions` : "Manage positions"}</a>
+  </section>`;
+}
+
+/** The Positions screen: the go-to place to watch and manage what you own. */
+export async function positions(root, { symbol } = {}) {
+  if (symbol) hold.open = symbol;
+  root.innerHTML = `<header class="bar"><button class="back" aria-label="Back">${icon.back}</button><h1 style="font-size:22px">Positions</h1></header>
+    <section class="panel holdings" data-holdings><div class="skeleton" style="height:240px"></div></section>
+    <div style="height:24px"></div>`;
+  root.querySelector(".back").onclick = () => (history.length > 1 && state.prevRoute ? history.back() : go("#/"));
+  let h = await db.home();
+  if (!root.isConnected) return;
+  if (!h.account || !h.positions.length) {
+    root.querySelector("[data-holdings]").innerHTML = `<div class="empty"><b>No positions yet</b>Anything you buy shows up here, with how it's doing and ways to manage it.</div>
+      <a class="btn block" href="#/trade" style="margin-top:14px">Find a stock</a>`;
+    return;
+  }
+  const reload = async () => { h = await db.home(); if (root.isConnected) redraw(h); };
+  const redraw = wireHoldings(root, h, reload);
+  if (symbol) requestAnimationFrame(() => root.querySelector(`[data-pos="${CSS.escape(symbol)}"]`)?.scrollIntoView({ block: "start" }));
+  state.onLive = async () => {   // every minute: fresh prices, same sort, filter and open row
+    const nh = await db.home(); if (!root.isConnected || !nh.account) return;
+    h = nh; redraw(h);
+  };
+}
 const hold = { sort: "value", filter: "all", open: null, exits: {} };   // kept across live refreshes
 
 function holdStats(p, h) {
@@ -723,7 +761,6 @@ function holdingsHtml(h, ex) {
     .sort((a, b) => hold.sort === "gain" ? b.s.gain - a.s.gain : hold.sort === "today" ? (b.s.todayPct ?? -1e9) - (a.s.todayPct ?? -1e9) : b.s.value - a.s.value);
   const seg = (k, opts) => `<div class="hseg" role="group">${opts.map(([v, l]) => `<button data-h${k}="${v}" aria-pressed="${hold[k] === v}">${l}</button>`).join("")}</div>`;
   return `
-    <div class="panel-h"><h2>Holdings</h2><span class="muted">${h.positions.length} ${h.positions.length === 1 ? "holding" : "holdings"}</span></div>
     ${holdSummary(h)}
     <div class="hbar">${kinds.size > 1 ? seg("filter", [["all", "All"], ["stock", "Stocks"], ["crypto", "Crypto"]]) : "<span></span>"}
       ${seg("sort", [["value", "Value"], ["gain", "Profit"], ["today", "Today"]])}</div>
@@ -810,8 +847,9 @@ async function holdChart(el, p, stop, target) {
 }
 
 function wireHoldings(root, h, after) {
-  const host = root.querySelector("[data-holdings]"); if (!host) return;
-  const redraw = () => {
+  const host = root.querySelector("[data-holdings]"); if (!host) return () => {};
+  const redraw = (fresh) => {
+    if (fresh) h = fresh;
     host.innerHTML = holdingsHtml(h, hold.exits);
     const o = hold.open && h.positions.find((p) => p.symbol === hold.open);
     if (o) { const e = hold.exits[o.symbol]; holdChart(host.querySelector("[data-hchart]"), o, e?.stop_price != null ? Number(e.stop_price) : null, e?.target_price != null ? Number(e.target_price) : null); }
@@ -832,6 +870,7 @@ function wireHoldings(root, h, after) {
   };
   redraw();
   db.allExits().then((list) => { hold.exits = Object.fromEntries((list ?? []).map((e) => [e.symbol, e])); if (host.isConnected) redraw(); }).catch(() => {});
+  return (fresh) => { redraw(fresh); db.allExits().then((list) => { hold.exits = Object.fromEntries((list ?? []).map((e) => [e.symbol, e])); if (host.isConnected) redraw(); }).catch(() => {}); };
 }
 
 /** 9:30 am to 4 pm New York, shown in the player's own time. */

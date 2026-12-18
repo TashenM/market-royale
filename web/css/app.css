@@ -1647,3 +1647,10 @@ a { color: inherit; }
 .hlist .hdetail { margin: 0 -8px 6px; }
 .hold.open + li .hrow { border-top-color: transparent; }
 .hchart text.off { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+/* dashboard: positions preview */
+.pospre-h { text-decoration: none; color: inherit; }
+.pospre-h .muted { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+.pospre-h svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.pospre-go { margin-top: 10px; }
+.holdings .hsum { margin-top: 0; }
+.hold { scroll-margin-top: 76px; }
