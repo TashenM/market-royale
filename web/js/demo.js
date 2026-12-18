@@ -82,10 +82,11 @@ const stages = [stage, ...[2, 3, 4].map((n) => ({ ...stage, id: n, number: n, st
   .map((s) => MID ? { ...s, status: s.number <= 2 ? "finished" : s.number === 3 ? "active" : "upcoming" } : s);
 
 const positions = [
-  { symbol: "NVDA", qty: 2.405, cost: 300 },
-  { symbol: "AAPL", qty: 0.733, cost: 240 },
-  { symbol: "TSLA", qty: 0.468, cost: 128 },
-  { symbol: "SPY", qty: 0.2, cost: 139.2 },
+  { symbol: "NVDA", qty: 2.405, cost: 300, since: iso(now - 3 * 864e5) },
+  { symbol: "AAPL", qty: 0.733, cost: 240, since: iso(now - 4 * 864e5) },
+  { symbol: "TSLA", qty: 0.468, cost: 128, since: iso(now - 4 * 864e5) },
+  { symbol: "BTC-USD", qty: 0.0012, cost: 112, since: iso(now - 1 * 864e5) },
+  { symbol: "SPY", qty: 0.2, cost: 139.2, since: iso(now - 2 * 864e5) },
 ].map((p) => ({ ...p, name: NAMES[p.symbol], price: PX[p.symbol][0], prev_close: PX[p.symbol][1], value: +(p.qty * PX[p.symbol][0]).toFixed(2) }));
 const invested = positions.reduce((a, p) => a + p.value, 0);
 const cash = 316.35;
@@ -133,7 +134,7 @@ const orders = [
   { id: 69, symbol: "AAPL", side: "buy", amount: 240, status: "filled", fill_price: 327.4, fill_qty: 0.733, fill_value: 240, created_at: iso(now - 99 * 3600e3), filled_at: iso(now - 99 * 3600e3) },
 ].map((o) => ({ ...o, accounts: { stage_id: 1 } }));
 
-const EXITS = { NVDA: { symbol: "NVDA", stop_price: 114.75, target_price: 143.5, ref_price: 124.73 } };
+const EXITS = { NVDA: { symbol: "NVDA", stop_price: 114.75, target_price: 143.5, ref_price: 124.73 }, TSLA: { symbol: "TSLA", stop_price: 325, target_price: null, ref_price: 342.1 } };
 export const demo = {
   async session() { return { user: { id: "me", email: "tashen@example.com" } }; },
   onAuth() {},
@@ -271,6 +272,7 @@ export const demo = {
     return { symbol, name: NAMES[symbol] ?? symbol, exchange: "NASDAQ", quote: { c, pc, d: c - pc, dp: ((c - pc) / pc) * 100, o: pc * 1.002, h: c * 1.011, l: pc * 0.992, t: now / 1000 } };
   },
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
+  async allExits() { await wait(80); return Object.values(EXITS); },
   async exits(symbol) { await wait(60); return EXITS[symbol] ?? null; },
   async protect(symbol, stop, target) {
     await wait(300);

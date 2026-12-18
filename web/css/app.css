@@ -1591,3 +1591,59 @@ a { color: inherit; }
 .risk svg { width: 16px; height: 16px; flex: none; fill: none; stroke: #f5a524; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .risk p { margin: 3px 0 0; }
 .risk .risk-tip b { color: var(--ink); }
+
+/* ---------- Holdings ---------- */
+.hsum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 10px; border-radius: 14px; overflow: hidden; }
+.hsum > div { background: var(--surface-2); padding: 9px 10px 8px; min-width: 0; }
+.hsum span { display: block; font-size: 11.5px; font-weight: 650; color: var(--ink-3); }
+.hsum b { display: block; font-size: 15px; font-weight: 850; margin-top: 1px; font-variation-settings: "wdth" 84; white-space: nowrap; }
+.hsum em { display: block; font-style: normal; font-size: 11.5px; font-weight: 750; }
+.hbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 2px; }
+.hseg { display: inline-flex; background: var(--surface-2); border-radius: 99px; padding: 3px; }
+.hseg button { border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 750; padding: 5px 8.5px; border-radius: 99px; cursor: pointer; }
+.hseg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--raise); }
+.hlist .hrow { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hrow .t1 { display: flex; align-items: center; gap: 5px; }
+.hb { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; }
+.hb svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
+.hb.stop { color: var(--loss); background: var(--loss-soft); }
+.hb.lock { color: var(--gain); background: var(--gain-soft); }
+.hb.target { color: var(--gain); background: var(--gain-soft); }
+.hrow .t2 .up, .hrow .t2 .down { font-weight: 700; }
+.hchev { width: 18px; height: 18px; flex: none; margin-left: 2px; fill: none; stroke: var(--ink-3); stroke-width: 2.4; stroke-linecap: round; transition: transform .2s; }
+.hold.open .hchev { transform: rotate(180deg); }
+.hold.open .hrow { background: color-mix(in srgb, var(--surface-2) 55%, transparent); border-radius: 14px 14px 0 0; }
+.hdetail { background: color-mix(in srgb, var(--surface-2) 55%, transparent); border-radius: 0 0 14px 14px; padding: 2px 12px 12px; margin-bottom: 6px;
+  animation: hopen .22s cubic-bezier(.2,.8,.2,1); }
+@keyframes hopen { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .hdetail { animation: none; } }
+.hchart { height: 92px; margin: 4px -4px 8px; }
+.hchart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.hchart path.up { stroke: var(--gain); } .hchart path.down { stroke: var(--loss); }
+.hchart line { stroke-width: 1.2; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.hchart line.paid { stroke: var(--ink-3); } .hchart line.lvl-stop { stroke: var(--loss); } .hchart line.lvl-target { stroke: var(--gain); }
+.hchart text { font-size: 10.5px; font-weight: 750; font-family: inherit; }
+.hchart text.paid { fill: var(--ink-2); } .hchart text.lvl-stop { fill: var(--loss); } .hchart text.lvl-target { fill: var(--gain); }
+.hchart text.off { opacity: .75; }
+.hchart-wait { height: 100%; border-radius: 10px; background: linear-gradient(90deg, transparent, var(--line), transparent); background-size: 200% 100%; animation: hwait 1.2s linear infinite; }
+@keyframes hwait { to { background-position: -200% 0; } }
+.hchart-none { margin: 0; padding-top: 36px; text-align: center; font-size: 12.5px; }
+.hstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; padding: 2px 2px 10px; border-bottom: 1px solid var(--line); }
+.hstats span { display: block; font-size: 11.5px; font-weight: 650; color: var(--ink-3); }
+.hstats b { display: block; font-size: 14.5px; font-weight: 800; margin-top: 1px; font-variation-settings: "wdth" 86; }
+.hprot { display: grid; gap: 8px; padding: 10px 2px; }
+.hp { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; }
+.hp > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.hp b { display: block; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.hp span { color: var(--ink-2); }
+.hp.stop > svg { color: var(--loss); } .hp.lock > svg, .hp.target > svg { color: var(--gain); } .hp.none > svg { color: var(--ink-3); }
+.hacts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.hacts .btn { min-height: 42px; padding: 0 8px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.hacts .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linejoin: round; }
+.hfull { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 10px; font-size: 13px; font-weight: 750; color: var(--ink-2); text-decoration: none; }
+.hfull svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.hlist .hrow { grid-template-columns: 46px 1fr auto 18px; gap: 10px; padding: 11px 8px; margin: 0 -8px; width: calc(100% + 16px); }
+.hlist > li + li .hrow { border-top: 1px solid var(--line); }
+.hlist .hdetail { margin: 0 -8px 6px; }
+.hold.open + li .hrow { border-top-color: transparent; }
+.hchart text.off { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }

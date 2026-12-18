@@ -258,14 +258,11 @@ export async function home(root, opts = {}) {
       <div class="panel-h"><h2>Your money ${INFO_BTN}</h2><span class="num" data-total>${money(total)}</span></div>
       ${parts.length ? `<div class="alloc">${parts.map((p) => `<i style="--w:${(p.v / total) * 100}%;--c:${p.c}" title="${esc(p.k)}"></i>`).join("")}</div>
         <div class="legend">${parts.slice(0, 6).map((p) => `<span style="--c:${p.c}">${esc(p.k)} ${Math.round((p.v / total) * 100)}%</span>`).join("")}</div>` : ""}
-      ${h.positions.length ? `<ul class="rows" style="margin-top:8px">${h.positions.map((p) => {
-        const gain = Number(p.value) - Number(p.cost), gp = Number(p.cost) ? (gain / Number(p.cost)) * 100 : 0;
-        return `<li><a class="row" href="#/stock/${esc(p.symbol)}" data-pos="${esc(p.symbol)}">${tile(p.symbol)}
-          <div class="min"><div class="t1">${L(p.symbol)}<span class="pos-tick" aria-hidden="true"></span></div><div class="t2">${shares(p.qty)} ${isCrypto(p.symbol) ? L(p.symbol) : "shares"}</div></div>
-          <div><div class="r1" data-v>${money(p.value)}</div><div class="r2"><span class="chip ${tone(gain)}" data-g>${signed(gain)} ${pct(gp)}</span></div></div></a></li>`; }).join("")}</ul>`
-        : `<div class="empty" style="margin-top:10px"><b>Nothing bought yet</b>You have ${money(a.cash)} to spend. Pick a stock and buy any amount from $1.</div>
+      ${h.positions.length ? "" : `<div class="empty" style="margin-top:10px"><b>Nothing bought yet</b>You have ${money(a.cash)} to spend. Pick a stock and buy any amount from $1.</div>
            <a class="btn block" href="#/trade" style="margin-top:14px">Find a stock</a>`}
-    </section>`;
+    </section>
+    ${h.positions.length ? `<section class="panel holdings" data-holdings>${holdingsHtml(h, {})}</section>` : ""}`;
+  if (h.positions.length) wireHoldings(root, h, () => home(root));
 
   const earnEl = root.querySelector("[data-earn]"), subEl = root.querySelector("[data-sub]");
   let cur = { h, ladder, spy, day }, shown = null, lastPlace = null;
@@ -389,9 +386,13 @@ export async function home(root, opts = {}) {
       liveChange(row.querySelector("[data-v]"), old ? Number(old.value) : null, Number(p.value), money);
       const gain = Number(p.value) - Number(p.cost), gp = Number(p.cost) ? (gain / Number(p.cost)) * 100 : 0;
       const g = row.querySelector("[data-g]"); g.className = `chip ${tone(gain)}`; g.textContent = `${signed(gain)} ${pct(gp)}`;
+      const td = row.querySelector("[data-today]");
+      if (td && p.prev_close) { const tp = (Number(p.price) / Number(p.prev_close) - 1) * 100; td.className = tone(tp); td.textContent = `${pct(tp)} today`; }
       const t = row.querySelector(".pos-tick"), d = old ? Number(p.price) - Number(old.price) : 0;
       if (Math.abs(d) > 0.0001) { t.textContent = d > 0 ? "▲" : "▼"; t.className = `pos-tick show ${d > 0 ? "up" : "down"}`; }
     }
+    const hs = root.querySelector("[data-hsum]");
+    if (hs) hs.outerHTML = holdSummary(nh);
     draw(false, shown);
     drawPulse();
   };
@@ -685,6 +686,152 @@ export async function stock(root, { symbol }) {
   buyB.onclick = () => orderSheet({ side: "buy", symbol, name: q.name, price, dayMove: dayPct, pos, exits, after: again });
   sellB.onclick = () => orderSheet({ side: "sell", symbol, name: q.name, price, dayMove: dayPct, pos, exits, after: again });
   root.querySelector('[data-act="protect"]')?.addEventListener("click", () => protectSheet({ symbol, name: q.name, price, pos, exits, after: again, order: waitBuy }));
+}
+
+/* ---------- Holdings: everything you own, with what it's doing ---------- */
+const hold = { sort: "value", filter: "all", open: null, exits: {} };   // kept across live refreshes
+
+function holdStats(p, h) {
+  const qty = Number(p.qty), cost = Number(p.cost), value = Number(p.value), price = Number(p.price);
+  const gain = value - cost, gp = cost ? (gain / cost) * 100 : 0;
+  const prev = Number(p.prev_close) || null;
+  const today = prev ? qty * (price - prev) : null, todayPct = prev ? (price / prev - 1) * 100 : null;
+  const all = h.positions.reduce((t, x) => t + Number(x.value), 0) + Number(h.account.cash) + Number(h.account.reserved || 0);
+  return { qty, cost, value, price, gain, gp, avg: qty ? cost / qty : 0, today, todayPct, share: all ? (value / all) * 100 : 0 };
+}
+
+function holdSummary(h) {
+  const cost = h.positions.reduce((t, p) => t + Number(p.cost), 0), value = h.positions.reduce((t, p) => t + Number(p.value), 0);
+  const today = h.positions.reduce((t, p) => t + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
+  const gain = value - cost;
+  return `<div class="hsum" data-hsum>
+    <div><span>Invested</span><b class="num">${money(cost)}</b></div>
+    <div><span>Worth now</span><b class="num">${money(value)}</b></div>
+    <div><span>Profit</span><b class="num ${tone(gain)}">${signed(gain)}</b><em class="${tone(gain)}">${pct(cost ? (gain / cost) * 100 : 0)}</em></div>
+    <div><span>Today</span><b class="num ${tone(today)}">${signed(today)}</b></div>
+  </div>`;
+}
+
+const HB_STOP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/></svg>`;
+const HB_TARGET = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>`;
+
+function holdingsHtml(h, ex) {
+  const kinds = new Set(h.positions.map((p) => isCrypto(p.symbol) ? "crypto" : "stock"));
+  const list = h.positions
+    .filter((p) => hold.filter === "all" || (hold.filter === "crypto") === isCrypto(p.symbol))
+    .map((p) => ({ p, s: holdStats(p, h), e: ex[p.symbol] ?? null }))
+    .sort((a, b) => hold.sort === "gain" ? b.s.gain - a.s.gain : hold.sort === "today" ? (b.s.todayPct ?? -1e9) - (a.s.todayPct ?? -1e9) : b.s.value - a.s.value);
+  const seg = (k, opts) => `<div class="hseg" role="group">${opts.map(([v, l]) => `<button data-h${k}="${v}" aria-pressed="${hold[k] === v}">${l}</button>`).join("")}</div>`;
+  return `
+    <div class="panel-h"><h2>Holdings</h2><span class="muted">${h.positions.length} ${h.positions.length === 1 ? "holding" : "holdings"}</span></div>
+    ${holdSummary(h)}
+    <div class="hbar">${kinds.size > 1 ? seg("filter", [["all", "All"], ["stock", "Stocks"], ["crypto", "Crypto"]]) : "<span></span>"}
+      ${seg("sort", [["value", "Value"], ["gain", "Profit"], ["today", "Today"]])}</div>
+    <ul class="rows hlist">${list.map(({ p, s, e }) => holdRow(p, s, e)).join("")}</ul>`;
+}
+
+function holdRow(p, s, e) {
+  const open = hold.open === p.symbol, crypto = isCrypto(p.symbol);
+  const stop = e?.stop_price != null ? Number(e.stop_price) : null, target = e?.target_price != null ? Number(e.target_price) : null;
+  const lock = stop != null && stop * s.qty - s.cost >= -0.005;
+  return `<li class="hold${open ? " open" : ""}" data-pos="${esc(p.symbol)}">
+    <button class="row hrow" data-hopen="${esc(p.symbol)}" aria-expanded="${open}">${tile(p.symbol)}
+      <div class="min"><div class="t1">${L(p.symbol)}<span class="pos-tick" aria-hidden="true"></span>
+          ${stop != null ? `<i class="hb ${lock ? "lock" : "stop"}" title="${lock ? "Stop-loss locks in profit" : "Stop-loss set"}">${HB_STOP}</i>` : ""}
+          ${target != null ? `<i class="hb target" title="Take-profit set">${HB_TARGET}</i>` : ""}</div>
+        <div class="t2">${s.todayPct != null ? `<span class="${tone(s.todayPct)}" data-today>${pct(s.todayPct)} today</span>` : `${shares(s.qty)} ${crypto ? L(p.symbol) : "shares"}`}</div></div>
+      <div><div class="r1" data-v>${money(s.value)}</div><div class="r2"><span class="chip ${tone(s.gain)}" data-g>${signed(s.gain)} ${pct(s.gp)}</span></div></div>
+      <svg class="hchev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    ${open ? holdDetail(p, s, stop, target, lock) : ""}
+  </li>`;
+}
+
+function holdDetail(p, s, stop, target, lock) {
+  const crypto = isCrypto(p.symbol);
+  const away = (lvl) => Math.abs((s.price / lvl - 1) * 100).toFixed(1);
+  const stat = (k, v, cls = "") => `<div><span>${k}</span><b class="num ${cls}">${v}</b></div>`;
+  const since = p.since ? new Date(p.since) : null;
+  const days = since ? Math.max(0, Math.round((Date.now() - since) / 864e5)) : null;
+  return `<div class="hdetail">
+    <div class="hchart" data-hchart="${esc(p.symbol)}"><div class="hchart-wait"></div></div>
+    <div class="hstats">
+      ${stat("Avg buy price", pxMoney(s.avg))}
+      ${stat(crypto ? "Coins" : "Shares", shares(s.qty))}
+      ${stat("You paid", money(s.cost))}
+      ${stat("Worth now", money(s.value))}
+      ${stat("Today", s.today != null ? signed(s.today) : "–", tone(s.today ?? 0))}
+      ${stat("Of your money", `${Math.round(s.share)}%`)}
+      ${days != null ? stat("Held for", days === 0 ? "Today" : `${days} day${days === 1 ? "" : "s"}`) : ""}
+    </div>
+    <div class="hprot">
+      ${stop != null
+        ? `<div class="hp ${lock ? "lock" : "stop"}">${HB_STOP}<div><b>Stop-loss ${pxMoney(stop)}</b><span>${away(stop)}% below now, ${lock ? `locks in ${signed(stop * s.qty - s.cost)}` : `limits the loss to ${money(Math.abs(stop * s.qty - s.cost))}`}</span></div></div>`
+        : `<div class="hp none">${HB_STOP}<div><b>No stop-loss</b><span>${s.gain > 0 ? "You're up. A stop-loss can lock some of it in." : "Nothing limits a drop yet."}</span></div></div>`}
+      ${target != null
+        ? `<div class="hp target">${HB_TARGET}<div><b>Take-profit ${pxMoney(target)}</b><span>${away(target)}% above now, takes ${signed(target * s.qty - s.cost)}</span></div></div>`
+        : ""}
+    </div>
+    <div class="hacts">
+      <button class="btn" data-hact="buy">Buy more</button>
+      <button class="btn alt" data-hact="sell">Sell</button>
+      <button class="btn alt" data-hact="protect" aria-label="Protect">${HB_STOP}<span>Protect</span></button>
+    </div>
+    <a class="hfull" href="#/stock/${esc(p.symbol)}">Open ${L(p.symbol)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+  </div>`;
+}
+
+/** Today's line for an open holding, with what you paid and your levels marked. */
+async function holdChart(el, p, stop, target) {
+  if (!el) return;   // the open holding is hidden by the filter
+  const sym = p.symbol, avg = Number(p.cost) / Number(p.qty);
+  let pts = [];
+  try { pts = (await db.bars(sym, "1D"))?.points ?? []; } catch { /* drawn without a line */ }
+  if (!el.isConnected) return;
+  const v = pts.map((x) => Number(x[1])).filter((n) => Number.isFinite(n));
+  if (v.length < 2) { el.innerHTML = `<p class="muted hchart-none">No chart yet today.</p>`; return; }
+  const W = 320, H = 92, lo = Math.min(...v), hi = Math.max(...v), pad = (hi - lo || hi * 0.01) * 0.18;
+  const a = lo - pad, b = hi + pad, y = (n) => 6 + (1 - (n - a) / (b - a)) * (H - 12);
+  const d = v.map((n, i) => `${i ? "L" : "M"}${((i / (v.length - 1)) * W).toFixed(1)},${y(n).toFixed(1)}`).join("");
+  const up = v[v.length - 1] >= v[0];
+  // levels inside today's range get a dashed line; ones outside are listed at the top or bottom edge, stacked
+  const edge = { top: 0, bottom: 0 };
+  const level = (n, cls, label) => {
+    if (n >= a && n <= b) return `<line x1="0" x2="${W}" y1="${y(n)}" y2="${y(n)}" class="${cls}"/><text x="${W - 4}" y="${y(n) - 4}" text-anchor="end" class="${cls}">${label}</text>`;
+    const top = n > b, k = edge[top ? "top" : "bottom"]++;
+    return `<text x="4" y="${top ? 11 + k * 13 : H - 3 - k * 13}" class="${cls} off">${top ? "↑" : "↓"} ${label}</text>`;
+  };
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Today's price">
+    <path d="${d}" fill="none" class="${up ? "up" : "down"}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    ${level(avg, "paid", `Paid ${pxMoney(avg)}`)}
+    ${stop != null ? level(stop, "lvl-stop", `Stop ${pxMoney(stop)}`) : ""}
+    ${target != null ? level(target, "lvl-target", `Target ${pxMoney(target)}`) : ""}
+  </svg>`;
+}
+
+function wireHoldings(root, h, after) {
+  const host = root.querySelector("[data-holdings]"); if (!host) return;
+  const redraw = () => {
+    host.innerHTML = holdingsHtml(h, hold.exits);
+    const o = hold.open && h.positions.find((p) => p.symbol === hold.open);
+    if (o) { const e = hold.exits[o.symbol]; holdChart(host.querySelector("[data-hchart]"), o, e?.stop_price != null ? Number(e.stop_price) : null, e?.target_price != null ? Number(e.target_price) : null); }
+  };
+  host.onclick = (ev) => {
+    const t = ev.target.closest("button"); if (!t || !host.contains(t)) return;
+    if (t.dataset.hsort) { hold.sort = t.dataset.hsort; navigator.vibrate?.(4); redraw(); return; }
+    if (t.dataset.hfilter) { hold.filter = t.dataset.hfilter; navigator.vibrate?.(4); redraw(); return; }
+    if (t.dataset.hopen) { hold.open = hold.open === t.dataset.hopen ? null : t.dataset.hopen; navigator.vibrate?.(4); redraw();
+      if (hold.open) host.querySelector(`[data-pos="${CSS.escape(hold.open)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    if (t.dataset.hact) {
+      const p = h.positions.find((x) => x.symbol === hold.open); if (!p) return;
+      const price = Number(p.price), exits = hold.exits[p.symbol] ?? null;
+      const dayMove = p.prev_close ? (price / Number(p.prev_close) - 1) * 100 : null, name = p.name ?? INFO[p.symbol]?.name ?? label(p.symbol);
+      if (t.dataset.hact === "protect") protectSheet({ symbol: p.symbol, name, price, pos: p, exits, after });
+      else orderSheet({ side: t.dataset.hact, symbol: p.symbol, name, price, dayMove, pos: p, exits, after });
+    }
+  };
+  redraw();
+  db.allExits().then((list) => { hold.exits = Object.fromEntries((list ?? []).map((e) => [e.symbol, e])); if (host.isConnected) redraw(); }).catch(() => {});
 }
 
 /** 9:30 am to 4 pm New York, shown in the player's own time. */
