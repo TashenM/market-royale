@@ -286,11 +286,13 @@ export const demo = {
     const soFar = today[today.length - 1][1], usual = Math.round(avgDay * cum(nowMin));
     return {
       updated_at: new Date(Date.now() - 4 * 60e3).toISOString(),
-      volume: crypto ? null : { so_far: soFar, usual_by_now: usual, ratio: +(soFar / usual).toFixed(2), avg_day: avgDay, today, avg },
+      volume: crypto ? null : { so_far: soFar, usual_by_now: usual, ratio: +(soFar / usual).toFixed(2), avg_day: avgDay, today, avg, live: !location.search.includes("closed"), session: "2026-12-17" },
       trend: (() => {   // sample numbers that agree with each other: above the averages means it has been rising
         const ma50 = +(px * (0.9 + r(7) * 0.15)).toFixed(2), ma200 = +(px * (0.78 + r(9) * 0.3)).toFixed(2);
         const m = (px / ma50 - 1) * 100, y = (px / ma200 - 1) * 100;
-        return { ma50, ma200, perf: [["1W", m * 0.3 + (r(11) - 0.5) * 3], ["1M", m * 0.8 + (r(13) - 0.5) * 3], ["3M", m * 1.4 + y * 0.3], ["YTD", y * 1.5 + (r(17) - 0.5) * 4], ["1Y", y * 1.8 + (r(19) - 0.5) * 6]] };
+        const perf = { "1W": m * 0.3 + (r(11) - 0.5) * 3, "1M": m * 0.8 + (r(13) - 0.5) * 3, "3M": m * 1.4 + y * 0.3, "YTD": y * 1.5 + (r(17) - 0.5) * 4, "1Y": y * 1.8 + (r(19) - 0.5) * 6 };
+        // the same shape as the server: reference closes, turned into % against the live price on the phone
+        return { ma50, ma200, refs: Object.fromEntries(Object.entries(perf).map(([k, p]) => [k, +(px / (1 + p / 100)).toFixed(2)])) };
       })(),
       range52: { low: +(px * (0.55 + r(21) * 0.25)).toFixed(2), high: +(px * (1.02 + r(23) * 0.25)).toFixed(2) },
       bumpy: { daily: +(crypto ? 2.5 + r(25) * 2 : 0.8 + r(25) * 3).toFixed(1), vs_market: +(0.7 + r(27) * 2.2).toFixed(1) },

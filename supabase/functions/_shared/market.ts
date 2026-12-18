@@ -3,10 +3,10 @@
 // Finnhub (free plan): real-time consolidated quote, used for fills and the opening price.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const AKEY = Deno.env.get("ALPACA_KEY_ID") ?? "";
+export const AKEY = Deno.env.get("ALPACA_KEY_ID") ?? "";
 const ASEC = Deno.env.get("ALPACA_SECRET_KEY") ?? "";
-const FKEY = Deno.env.get("FINNHUB_API_KEY") ?? "";
-const AH = { "APCA-API-KEY-ID": AKEY, "APCA-API-SECRET-KEY": ASEC };
+export const FKEY = Deno.env.get("FINNHUB_API_KEY") ?? "";
+export const AH = { "APCA-API-KEY-ID": AKEY, "APCA-API-SECRET-KEY": ASEC };
 
 function serviceKey() {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -15,7 +15,7 @@ function serviceKey() {
 }
 export const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), { auth: { persistSession: false } });
 
-async function getJSON(url: string, headers: Record<string, string> = {}) {
+export async function getJSON(url: string, headers: Record<string, string> = {}) {
   const r = await fetch(url, { headers });
   if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
   return await r.json();
@@ -115,12 +115,12 @@ export async function bars(symbol: string, range: string) {
 }
 
 /* ── crypto (Alpaca's free crypto data, around the clock) ── */
-const CRYPTO = "https://data.alpaca.markets/v1beta3/crypto/us";
+export const CRYPTO_API = "https://data.alpaca.markets/v1beta3/crypto/us";
 
 /** Latest snapshot per pair ("BTC/USD"): last trade, latest quote, today's and yesterday's daily bars. */
 export async function cryptoSnapshots(pairs: string[]): Promise<Record<string, any>> {
   if (!pairs.length) return {};
-  const j = await getJSON(`${CRYPTO}/snapshots?symbols=${encodeURIComponent(pairs.join(","))}`, AH);
+  const j = await getJSON(`${CRYPTO_API}/snapshots?symbols=${encodeURIComponent(pairs.join(","))}`, AH);
   return j?.snapshots ?? j ?? {};
 }
 
@@ -155,6 +155,6 @@ const CRANGES: Record<string, { tf: string; back: number }> = {
 export async function cryptoBars(pair: string, range: string) {
   const r = CRANGES[range] ?? CRANGES["1M"];
   const start = new Date(Date.now() - r.back * 86400e3).toISOString();
-  const j = await getJSON(`${CRYPTO}/bars?symbols=${encodeURIComponent(pair)}&timeframe=${r.tf}&start=${start}&limit=10000`, AH);
+  const j = await getJSON(`${CRYPTO_API}/bars?symbols=${encodeURIComponent(pair)}&timeframe=${r.tf}&start=${start}&limit=10000`, AH);
   return ((j?.bars?.[pair] ?? []) as { t: string; c: number }[]).map((x) => [x.t, x.c]);
 }

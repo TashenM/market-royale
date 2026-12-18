@@ -3,10 +3,12 @@
 //   { action: "bars", symbol, range: "1D"|"1W"|"1M"|"3M"|"1Y" }
 //   { action: "buy",  symbol, amount }
 //   { action: "sell", symbol, amount? , qty?, all? }
+//   { action: "insights", symbol }                 (volume, trend, past year, earnings, analysts, numbers, news; cached)
 //   { action: "protect", symbol, stop?, target? }   (stop-loss / take-profit on the whole position; both null clears)
 //   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
 import { cryptoBars, cryptoLive, cryptoQuote, cryptoSnapshots } from "../_shared/market.ts";
 import { admin, bars, clock, finnhubQuote, saveLogo, livePrice } from "../_shared/market.ts";
+import { insights } from "../_shared/insights.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -59,6 +61,12 @@ Deno.serve(async (req) => {
           await admin.from("prices").upsert({ symbol, last: q.c, last_at: at, prev_close: q.pc || null, source: "quote", updated_at: new Date().toISOString() });
         }
         return reply({ ...asset.data, quote: q && q.c > 0 ? q : null });
+      }
+      case "insights": {
+        const { data: a0 } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
+        if (!a0) return reply({ error: "That stock is not available." }, 404);
+        const { data: ck } = await admin.from("market_clock").select("is_open").eq("id", 1).maybeSingle();
+        return reply(await insights(symbol, a0.kind === "crypto" ? a0.pair : null, !!ck?.is_open));
       }
       case "bars": {
         const { data: a0 } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();

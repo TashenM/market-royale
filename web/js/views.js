@@ -887,7 +887,13 @@ function lazyInsights(el, symbol, price) {
       try { c = { at: Date.now(), data: await db.insights(symbol) }; insCache.set(symbol, c); }
       catch { if (el.isConnected) el.querySelector(".ins-wait").outerHTML = `<p class="muted" style="margin:4px 0 0">Insights didn't load. They'll try again next time.</p>`; return; }
     }
-    if (el.isConnected) el.innerHTML = insightsHtml(c.data, symbol, price);
+    if (el.isConnected) {
+      el.innerHTML = insightsHtml(c.data, symbol, price);
+      // a one-step pointer the first time Insights appear (players who already did the stock tour see it too)
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight && r.bottom > 0) runSheetGuide("insights");
+      else { const io2 = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io2.disconnect(); if (el.isConnected) runSheetGuide("insights"); } }, { threshold: 0.3 }); io2.observe(el); }
+    }
   };
   if (!("IntersectionObserver" in window)) { load(); return; }
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "300px" });
@@ -911,13 +917,13 @@ function insightsHtml(d, symbol, price) {
     const line = (arr) => arr.map(([m, n], i) => `${i ? "L" : "M"}${X(m).toFixed(1)},${Y(n).toFixed(1)}`).join("");
     const last = pts[pts.length - 1];
     out.push(card("Volume", "How many shares changed hands today", `
-      <div class="vol-top"><div><span class="vol-n num">${fmtBig(v.so_far)}</span><span class="muted"> shares so far</span></div>
+      <div class="vol-top"><div><span class="vol-n num">${fmtBig(v.so_far)}</span><span class="muted"> ${v.live === false ? `shares ${v.session ? `on ${new Date(v.session + "T12:00:00").toLocaleDateString([], { weekday: "long" })}` : "last session"}` : "shares so far"}</span></div>
         <span class="vol-tag ${cls}">${word} · ${r.toFixed(1)}× usual</span></div>
       <svg class="vol-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <path d="${line(avg)}" class="vol-avg"/><path d="${line(pts)}" class="vol-today"/>
         ${last ? `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3.5" class="vol-dot"/>` : ""}</svg>
-      <div class="vol-axis"><span>9:30</span><span>Usual by now: ${fmtBig(v.usual_by_now)}</span><span>4:00</span></div>
-      <p class="ins-foot">${r >= 1.5 ? "Lots more trading than usual. Something may be going on: check the news below." : r <= 0.7 ? "Fewer trades than usual, so prices can jump more on small orders." : "About as much trading as a normal day by this time."}
+      <div class="vol-axis"><span>9:30</span><span>${v.live === false ? `Usual day: ${fmtBig(v.usual_by_now)}` : `Usual by now: ${fmtBig(v.usual_by_now)}`}</span><span>4:00</span></div>
+      <p class="ins-foot">${r >= 1.5 ? "Lots more trading than usual. Something may be going on: check the news below." : r <= 0.7 ? "Fewer trades than usual, so prices can jump more on small orders." : v.live === false ? "About as much trading as a normal day." : "About as much trading as a normal day by this time."}
         A whole day is usually ${fmtBig(v.avg_day)}. Counts every US exchange, about 15 minutes behind.</p>`));
   }
 
@@ -933,7 +939,8 @@ function insightsHtml(d, symbol, price) {
 
   // Trend
   const t = d.trend;
-  if (t) {
+  if (t && !t.perf && t.refs) t.perf = Object.entries(t.refs).filter(([, c]) => c > 0).map(([k, c]) => [k, (price / c - 1) * 100]);
+  if (t && t.ma50 != null && t.ma200 != null) {
     const a50 = price > t.ma50, a200 = price > t.ma200;
     const verdict = a50 && a200 ? ["Uptrend", "up"] : !a50 && !a200 ? ["Downtrend", "down"] : ["Mixed", "mixed"];
     out.push(card("Trend", "Is it heading up or down over months?", `
@@ -942,7 +949,7 @@ function insightsHtml(d, symbol, price) {
         <li class="${a50 ? "ok" : "no"}">${a50 ? IC_OK : IC_NO}<span>${a50 ? "Above" : "Below"} its 50-day average <b>${pxMoney(t.ma50)}</b></span></li>
         <li class="${a200 ? "ok" : "no"}">${a200 ? IC_OK : IC_NO}<span>${a200 ? "Above" : "Below"} its 200-day average <b>${pxMoney(t.ma200)}</b></span></li>
       </ul>
-      <div class="perf">${t.perf.map(([k, p]) => `<div><span>${k}</span><b class="${tone(p)}">${pct(p)}</b></div>`).join("")}</div>`));
+      ${t.perf?.length ? `<div class="perf">${t.perf.map(([k, p]) => `<div><span>${k}</span><b class="${tone(p)}">${pct(p)}</b></div>`).join("")}</div>` : ""}`));
   }
 
   // 52-week range
@@ -962,7 +969,7 @@ function insightsHtml(d, symbol, price) {
     const lvl = b.daily < 1.2 ? ["Calm", 1] : b.daily < 2.2 ? ["Steady", 2] : b.daily < 3.5 ? ["Lively", 3] : ["Wild", 4];
     out.push(card("How bumpy", "How much it usually moves in a day", `
       <div class="bump"><div class="bump-m">${[1, 2, 3, 4].map((i) => `<i class="${i <= lvl[1] ? "on" : ""}"></i>`).join("")}</div><b>${lvl[0]}</b></div>
-      <p class="ins-foot">Usually moves about <b>${b.daily.toFixed(1)}%</b> a day${crypto ? "" : `, ${b.vs_market >= 1.3 ? `${b.vs_market.toFixed(1)}× more than the market as a whole` : b.vs_market <= 0.8 ? "less than the market as a whole" : "about as much as the market"}`}. A stop-loss closer than that can be set off on a normal day.</p>`));
+      <p class="ins-foot">Usually moves about <b>${b.daily.toFixed(1)}%</b> a day${crypto || b.vs_market == null ? "" : `, ${b.vs_market >= 1.3 ? `${b.vs_market.toFixed(1)}× more than the market as a whole` : b.vs_market <= 0.8 ? "less than the market as a whole" : "about as much as the market"}`}. A stop-loss closer than that can be set off on a normal day.</p>`));
   }
 
   // Earnings
@@ -990,7 +997,7 @@ function insightsHtml(d, symbol, price) {
   const k = d.numbers;
   if (k) {
     const facts = [
-      k.market_cap != null && ["Company value", `$${fmtBig(k.market_cap)}`],
+      k.market_cap != null && k.market_cap > 0 && ["Company value", `$${fmtBig(k.market_cap)}`],
       k.pe != null && ["Price ÷ profit (P/E)", k.pe > 0 ? k.pe.toFixed(1) : "Losing money"],
       k.dividend != null && ["Dividend", k.dividend > 0 ? `${k.dividend.toFixed(2)}% a year` : "None"],
       k.beta != null && ["Swings vs market", `${k.beta.toFixed(1)}×`],

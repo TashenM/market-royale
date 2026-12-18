@@ -59,6 +59,9 @@ const TOURS = {
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
     { sel: '[data-act="buy"]', title: "Buy", text: "Tap Buy to choose how much to spend." },
   ],
+  insights: () => [
+    { sel: ".insights .ins", title: "Insights", text: "Volume, trend and the past year at a glance, each with a line on what it means. Scroll down for earnings, analysts and news.", done: "Got it" },
+  ],
   deck: () => [
     { sel: ".deck .amount", title: "Amount", text: "Choose how much you want to spend on this company's shares. You can buy part of a share." },
     { sel: ".deck .gauge", title: "Your cash", text: "Shows how much of your cash this uses." },
