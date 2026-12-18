@@ -3,6 +3,15 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.3.1 (18 December 2026): guide and Positions fixes
+
+- Guide: the page behind it can't be scrolled by hand any more, and the highlight now stays on its target when a
+  screen redraws (live prices, your stop-loss levels arriving), instead of drifting or jumping to the corner.
+- Positions: Value, Profit and Today now each show a different view, not just a different order. Profit leads with
+  your profit, Today with today's move (both sorted by the $ shown). With a single position, sort and filter are hidden.
+- Insights are now cached on the server as intended (the server wasn't allowed to save them, so each open fetched
+  everything again).
+
 ## 1.3.0 (18 December 2026): Positions and Insights
 
 **Positions**
