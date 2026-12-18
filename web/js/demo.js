@@ -272,6 +272,39 @@ export const demo = {
     return { symbol, name: NAMES[symbol] ?? symbol, exchange: "NASDAQ", quote: { c, pc, d: c - pc, dp: ((c - pc) / pc) * 100, o: pc * 1.002, h: c * 1.011, l: pc * 0.992, t: now / 1000 } };
   },
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
+  async insights(symbol) {
+    await wait(350);
+    const h = [...symbol].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), r = (k) => ((h >>> k) % 1000) / 1000;
+    const px = PX[symbol]?.[0] ?? 100, crypto = /-USD$/.test(symbol);
+    // volume through the day is U-shaped: busy at the open and the close
+    const avgDay = Math.round((20 + r(3) * 80) * 1e6), ratio = +(0.6 + r(5) * 1.4).toFixed(2), nowMin = 240;
+    const w = (m) => 1 + 2.2 * ((m - 195) / 195) ** 2, tot = [...Array(390)].reduce((t, _, m) => t + w(m), 0);
+    const cum = (m) => [...Array(Math.max(0, m))].reduce((t, _, i) => t + w(i), 0) / tot;
+    const avg = [], today = [];
+    for (let m = 0; m <= 390; m += 15) avg.push([m, Math.round(avgDay * cum(m))]);
+    for (let m = 0; m <= nowMin; m += 15) today.push([m, Math.round(avgDay * cum(m) * ratio * (0.92 + 0.16 * Math.sin(m / 40)))]);
+    const soFar = today[today.length - 1][1], usual = Math.round(avgDay * cum(nowMin));
+    return {
+      updated_at: new Date(Date.now() - 4 * 60e3).toISOString(),
+      volume: crypto ? null : { so_far: soFar, usual_by_now: usual, ratio: +(soFar / usual).toFixed(2), avg_day: avgDay, today, avg },
+      trend: (() => {   // sample numbers that agree with each other: above the averages means it has been rising
+        const ma50 = +(px * (0.9 + r(7) * 0.15)).toFixed(2), ma200 = +(px * (0.78 + r(9) * 0.3)).toFixed(2);
+        const m = (px / ma50 - 1) * 100, y = (px / ma200 - 1) * 100;
+        return { ma50, ma200, perf: [["1W", m * 0.3 + (r(11) - 0.5) * 3], ["1M", m * 0.8 + (r(13) - 0.5) * 3], ["3M", m * 1.4 + y * 0.3], ["YTD", y * 1.5 + (r(17) - 0.5) * 4], ["1Y", y * 1.8 + (r(19) - 0.5) * 6]] };
+      })(),
+      range52: { low: +(px * (0.55 + r(21) * 0.25)).toFixed(2), high: +(px * (1.02 + r(23) * 0.25)).toFixed(2) },
+      bumpy: { daily: +(crypto ? 2.5 + r(25) * 2 : 0.8 + r(25) * 3).toFixed(1), vs_market: +(0.7 + r(27) * 2.2).toFixed(1) },
+      earnings: crypto ? null : { next: { date: new Date(Date.now() + (3 + Math.round(r(29) * 30)) * 864e5).toISOString().slice(0, 10), when: r(31) > 0.5 ? "amc" : "bmo" },
+        last: [["Q4 '25", r(1) > 0.2], ["Q1 '26", r(2) > 0.3], ["Q2 '26", r(4) > 0.25], ["Q3 '26", r(6) > 0.4]].map(([q, beat]) => ({ q, beat })) },
+      analysts: crypto ? null : { buy: 10 + Math.round(r(8) * 30), hold: 3 + Math.round(r(10) * 12), sell: Math.round(r(12) * 5) },
+      numbers: crypto ? null : { market_cap: (50 + r(14) * 3000) * 1e9, pe: r(16) > 0.1 ? 12 + r(18) * 60 : -1, dividend: r(20) > 0.5 ? r(22) * 2.5 : 0, beta: 0.6 + r(24) * 1.8 },
+      news: [
+        { headline: `${NAMES[symbol] ?? symbol} ${crypto ? "price moves" : "shares move"} as investors weigh the outlook for next year`, source: "Benzinga", at: new Date(Date.now() - 55 * 60e3).toISOString(), url: "https://www.benzinga.com/" },
+        { headline: `What to watch for ${NAMES[symbol] ?? symbol} this week`, source: "Benzinga", at: new Date(Date.now() - 5 * 3600e3).toISOString(), url: "https://www.benzinga.com/" },
+        { headline: `Analysts update their views on ${NAMES[symbol] ?? symbol} after recent trading`, source: "Benzinga", at: new Date(Date.now() - 26 * 3600e3).toISOString(), url: "https://www.benzinga.com/" },
+      ],
+    };
+  },
   async allExits() { await wait(80); return Object.values(EXITS); },
   async exits(symbol) { await wait(60); return EXITS[symbol] ?? null; },
   async protect(symbol, stop, target) {

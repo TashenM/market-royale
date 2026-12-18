@@ -667,6 +667,7 @@ export async function stock(root, { symbol }) {
     ${qt ? `<section class="panel"><div class="panel-h"><h2>Today</h2></div><div class="facts">
       <div><span>Open</span><b>${money(qt.o)}</b></div><div><span>Previous close</span><b>${money(qt.pc)}</b></div>
       <div><span>High</span><b>${money(qt.h)}</b></div><div><span>Low</span><b>${money(qt.l)}</b></div></div></section>` : ""}
+    <section class="panel insights" data-insights="${esc(symbol)}"><div class="panel-h"><h2>Insights</h2></div><div class="ins-wait"></div></section>
     <section class="panel" style="padding-top:4px;padding-bottom:4px">
       <details class="explain"><summary>How buying works here</summary>
         <p>You buy in dollars, not whole ${crypto ? "coins" : "shares"}. ${price ? `$50 of ${L(symbol)} at ${money(price)} gets you ${shares(50 / price)} ${crypto ? L(symbol) : "of a share"}.` : ""}
@@ -677,6 +678,7 @@ export async function stock(root, { symbol }) {
     </section>
     <div style="height:96px"></div>`;
 
+  lazyInsights(root.querySelector("[data-insights]"), symbol, price);
   const buyB = root.querySelector('[data-act="buy"]'), sellB = root.querySelector('[data-act="sell"]');
   buyB.disabled = !h?.account;
   if (pos) sellB.classList.remove("hide");
@@ -871,6 +873,128 @@ function wireHoldings(root, h, after) {
   redraw();
   db.allExits().then((list) => { hold.exits = Object.fromEntries((list ?? []).map((e) => [e.symbol, e])); if (host.isConnected) redraw(); }).catch(() => {});
   return (fresh) => { redraw(fresh); db.allExits().then((list) => { hold.exits = Object.fromEntries((list ?? []).map((e) => [e.symbol, e])); if (host.isConnected) redraw(); }).catch(() => {}); };
+}
+
+/* ---------- Insights: what a first-time look at a stock should tell you ---------- */
+const insCache = new Map();   // symbol -> { at, data }: one request per stock per 5 minutes
+
+/** Loads only when the panel is about to scroll into view, so the stock page opens as fast as before. */
+function lazyInsights(el, symbol, price) {
+  if (!el) return;
+  const load = async () => {
+    let c = insCache.get(symbol);
+    if (!c || Date.now() - c.at > 5 * 60e3) {
+      try { c = { at: Date.now(), data: await db.insights(symbol) }; insCache.set(symbol, c); }
+      catch { if (el.isConnected) el.querySelector(".ins-wait").outerHTML = `<p class="muted" style="margin:4px 0 0">Insights didn't load. They'll try again next time.</p>`; return; }
+    }
+    if (el.isConnected) el.innerHTML = insightsHtml(c.data, symbol, price);
+  };
+  if (!("IntersectionObserver" in window)) { load(); return; }
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "300px" });
+  io.observe(el);
+}
+
+const fmtBig = (n) => n >= 1e12 ? `${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}K` : String(Math.round(n));
+const IC_OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+const IC_NO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>`;
+
+function insightsHtml(d, symbol, price) {
+  const crypto = isCrypto(symbol), out = [];
+  const card = (title, what, body, cls = "") => `<div class="ins ${cls}"><div class="ins-h"><b>${title}</b>${what ? `<span>${what}</span>` : ""}</div>${body}</div>`;
+
+  // Volume: full market, compared with normal for this time of day
+  const v = d.volume;
+  if (v && !crypto) {
+    const r = Math.round(v.ratio * 10) / 10, word = r >= 1.5 ? "Busy" : r <= 0.7 ? "Quiet" : "Normal", cls = r >= 1.5 ? "hot" : r <= 0.7 ? "cool" : "";
+    const W = 320, H = 70, pts = v.today, avg = v.avg, max = Math.max(...avg.map((x) => x[1]), ...pts.map((x) => x[1])) * 1.08 || 1;
+    const X = (m) => (m / 390) * W, Y = (n) => H - 4 - (n / max) * (H - 10);
+    const line = (arr) => arr.map(([m, n], i) => `${i ? "L" : "M"}${X(m).toFixed(1)},${Y(n).toFixed(1)}`).join("");
+    const last = pts[pts.length - 1];
+    out.push(card("Volume", "How many shares changed hands today", `
+      <div class="vol-top"><div><span class="vol-n num">${fmtBig(v.so_far)}</span><span class="muted"> shares so far</span></div>
+        <span class="vol-tag ${cls}">${word} · ${r.toFixed(1)}× usual</span></div>
+      <svg class="vol-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <path d="${line(avg)}" class="vol-avg"/><path d="${line(pts)}" class="vol-today"/>
+        ${last ? `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3.5" class="vol-dot"/>` : ""}</svg>
+      <div class="vol-axis"><span>9:30</span><span>Usual by now: ${fmtBig(v.usual_by_now)}</span><span>4:00</span></div>
+      <p class="ins-foot">${r >= 1.5 ? "Lots more trading than usual. Something may be going on: check the news below." : r <= 0.7 ? "Fewer trades than usual, so prices can jump more on small orders." : "About as much trading as a normal day by this time."}
+        A whole day is usually ${fmtBig(v.avg_day)}. Counts every US exchange, about 15 minutes behind.</p>`));
+  }
+
+  // Trend
+  const t = d.trend;
+  if (t) {
+    const a50 = price > t.ma50, a200 = price > t.ma200;
+    const verdict = a50 && a200 ? ["Uptrend", "up"] : !a50 && !a200 ? ["Downtrend", "down"] : ["Mixed", "mixed"];
+    out.push(card("Trend", "Is it heading up or down over months?", `
+      <div class="trend-v ${verdict[1]}">${verdict[0]}</div>
+      <ul class="trend-l">
+        <li class="${a50 ? "ok" : "no"}">${a50 ? IC_OK : IC_NO}<span>${a50 ? "Above" : "Below"} its 50-day average <b>${pxMoney(t.ma50)}</b></span></li>
+        <li class="${a200 ? "ok" : "no"}">${a200 ? IC_OK : IC_NO}<span>${a200 ? "Above" : "Below"} its 200-day average <b>${pxMoney(t.ma200)}</b></span></li>
+      </ul>
+      <div class="perf">${t.perf.map(([k, p]) => `<div><span>${k}</span><b class="${tone(p)}">${pct(p)}</b></div>`).join("")}</div>`));
+  }
+
+  // 52-week range
+  const y = d.range52;
+  if (y) {
+    const at = Math.max(0, Math.min(100, ((price - y.low) / (y.high - y.low || 1)) * 100));
+    const fromHigh = (1 - price / y.high) * 100;
+    out.push(card("Past year", "Where today's price sits between the year's low and high", `
+      <div class="r52"><i style="--x:${at}%"></i></div>
+      <div class="r52-l"><span>Low <b>${pxMoney(y.low)}</b></span><span>High <b>${pxMoney(y.high)}</b></span></div>
+      <p class="ins-foot">${fromHigh < 3 ? "Close to its highest price of the year." : `${fromHigh.toFixed(0)}% below its high of the year.`}</p>`));
+  }
+
+  // How bumpy
+  const b = d.bumpy;
+  if (b) {
+    const lvl = b.daily < 1.2 ? ["Calm", 1] : b.daily < 2.2 ? ["Steady", 2] : b.daily < 3.5 ? ["Lively", 3] : ["Wild", 4];
+    out.push(card("How bumpy", "How much it usually moves in a day", `
+      <div class="bump"><div class="bump-m">${[1, 2, 3, 4].map((i) => `<i class="${i <= lvl[1] ? "on" : ""}"></i>`).join("")}</div><b>${lvl[0]}</b></div>
+      <p class="ins-foot">Usually moves about <b>${b.daily.toFixed(1)}%</b> a day${crypto ? "" : `, ${b.vs_market >= 1.3 ? `${b.vs_market.toFixed(1)}× more than the market as a whole` : b.vs_market <= 0.8 ? "less than the market as a whole" : "about as much as the market"}`}. A stop-loss closer than that can be set off on a normal day.</p>`));
+  }
+
+  // Earnings
+  const e = d.earnings;
+  if (e && !crypto) {
+    const days = e.next ? Math.max(0, Math.round((new Date(e.next.date + "T12:00:00") - Date.now()) / 864e5)) : null;
+    const beats = (e.last ?? []).filter((q) => q.beat).length;
+    out.push(card("Earnings", "When it next reports results, and how the last ones went", `
+      ${e.next ? `<div class="earn-next"><b>${days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`}</b><span>${new Date(e.next.date + "T12:00:00").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}${e.next.when === "amc" ? ", after the market closes" : e.next.when === "bmo" ? ", before the market opens" : ""}</span></div>` : ""}
+      ${e.last?.length ? `<div class="earn-q">${e.last.map((q) => `<div class="${q.beat ? "beat" : "miss"}"><i>${q.beat ? IC_OK : IC_NO}</i><span>${esc(q.q)}</span></div>`).join("")}</div>
+        <p class="ins-foot">Beat what analysts expected ${beats} of the last ${e.last.length} times. Prices often jump on earnings day, up or down.</p>` : ""}`));
+  }
+
+  // Analysts
+  const a = d.analysts;
+  if (a && !crypto) {
+    const n = a.buy + a.hold + a.sell || 1;
+    out.push(card("Analysts", `What ${a.buy + a.hold + a.sell} professional analysts say`, `
+      <div class="an-bar"><i class="buy" style="flex:${a.buy}"></i><i class="hold" style="flex:${a.hold}"></i><i class="sell" style="flex:${a.sell}"></i></div>
+      <div class="an-l"><span class="buy">Buy <b>${Math.round((a.buy / n) * 100)}%</b></span><span class="hold">Hold <b>${Math.round((a.hold / n) * 100)}%</b></span><span class="sell">Sell <b>${Math.round((a.sell / n) * 100)}%</b></span></div>
+      <p class="ins-foot">Opinions, not promises. Analysts are often wrong.</p>`));
+  }
+
+  // Key numbers
+  const k = d.numbers;
+  if (k) {
+    const facts = [
+      k.market_cap != null && ["Company value", `$${fmtBig(k.market_cap)}`],
+      k.pe != null && ["Price ÷ profit (P/E)", k.pe > 0 ? k.pe.toFixed(1) : "Losing money"],
+      k.dividend != null && ["Dividend", k.dividend > 0 ? `${k.dividend.toFixed(2)}% a year` : "None"],
+      k.beta != null && ["Swings vs market", `${k.beta.toFixed(1)}×`],
+    ].filter(Boolean);
+    if (facts.length) out.push(card("Key numbers", "", `<div class="facts ins-facts">${facts.map(([l, v2]) => `<div><span>${l}</span><b>${v2}</b></div>`).join("")}</div>`));
+  }
+
+  // News
+  if (d.news?.length) {
+    out.push(card("In the news", "", `<ul class="news">${d.news.slice(0, 3).map((n) => `<li><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(n.headline)}</b><span>${esc(n.source)}, ${ago(n.at)}</span></a></li>`).join("")}</ul>`));
+  }
+
+  return `<div class="panel-h"><h2>Insights</h2>${d.updated_at ? `<span class="muted">Updated ${time(d.updated_at)}</span>` : ""}</div>
+    ${out.length ? out.join("") : `<p class="muted">Nothing to show for ${L(symbol)} yet.</p>`}`;
 }
 
 /** 9:30 am to 4 pm New York, shown in the player's own time. */

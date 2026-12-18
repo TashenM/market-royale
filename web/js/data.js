@@ -107,6 +107,7 @@ export const db = useDemo ? demo : {
   // opts: stop / target (protection) and at (a price to wait for; the server works out which way)
   buy: (symbol, amount, opts = {}) => api({ action: "buy", symbol, amount, stop: opts.stop ?? null, target: opts.target ?? null, at: opts.at ?? null }),
   protect: (symbol, stop, target) => api({ action: "protect", symbol, stop: stop ?? null, target: target ?? null }),
+  insights: (symbol) => api({ action: "insights", symbol }),
   allExits: async () => must(await sb.from("exits").select("symbol,stop_price,target_price,ref_price")),
   exits: async (symbol) => (must(await sb.from("exits").select("symbol,stop_price,target_price,ref_price").eq("symbol", symbol)))[0] ?? null,
   sell: (symbol, opts) => api({ action: "sell", symbol, ...opts }),
