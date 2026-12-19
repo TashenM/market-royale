@@ -558,12 +558,16 @@ a { color: inherit; }
 .day { font-size: 13px; font-weight: 800; color: var(--ink-3); padding: 14px 0 2px; }
 .day:first-child { padding-top: 0; }
 
+/* hidden messages move fully off screen past the status bar / Dynamic Island, and are invisible either way
+   (before, a hidden one could sit under the status bar on iPhones and show as a blurry white pill) */
 .toast {
-  position: fixed; left: 50%; top: calc(var(--safe-t) + 12px); transform: translate(-50%, -160%); z-index: 60;
+  position: fixed; left: 50%; top: calc(var(--safe-t) + 12px); transform: translate(-50%, calc(-100% - var(--safe-t) - 40px)); z-index: 60;
   background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 16px; font-size: 14.5px; font-weight: 700;
-  transition: transform .3s var(--ease); max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(0,0,0,.4);
+  max-width: calc(100% - 32px); box-shadow: 0 12px 30px -10px rgba(0,0,0,.4);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .3s var(--ease), opacity .2s, visibility 0s linear .3s;
 }
-.toast.on { transform: translate(-50%, 0); }
+.toast.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .3s var(--ease), opacity .2s, visibility 0s; }
 .skeleton { background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 40%, var(--surface)), var(--surface-2)); background-size: 200% 100%; animation: sk 1.2s infinite linear; border-radius: 14px; }
 @keyframes sk { to { background-position: -200% 0; } }
 

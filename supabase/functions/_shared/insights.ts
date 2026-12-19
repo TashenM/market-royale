@@ -130,7 +130,10 @@ export async function volume(symbol: string, avgDay: number | null) {
 export async function news(symbol: string, pair: string | null) {
   const s = pair ? pair.replace("/", "") : symbol;
   const j = await getJSON(`${DATA}/v1beta1/news?symbols=${encodeURIComponent(s)}&limit=3&exclude_contentless=true`, AH);
-  return (j?.news ?? []).slice(0, 3).map((n: any) => ({ headline: n.headline, source: n.source ? n.source[0].toUpperCase() + n.source.slice(1) : "News", at: n.created_at, url: n.url }))
+  // show the website the article is on ("marketscreener.com"): the feed's own source field names the service that
+  // gathers the articles (e.g. "fiscal.ai"), not who published them
+  const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "News"; } };
+  return (j?.news ?? []).slice(0, 3).map((n: any) => ({ headline: n.headline, source: site(n.url ?? ""), at: n.created_at, url: n.url }))
     .filter((n: any) => n.headline && /^https:\/\//.test(n.url ?? ""));
 }
 
