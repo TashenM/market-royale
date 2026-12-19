@@ -1837,90 +1837,23 @@ a { color: inherit; }
 .mystock svg { width: 16px; height: 16px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; opacity: .7; }
 .wl[data-id] { cursor: pointer; }
 
-/* ---------- player stock page: premium pass ---------- */
-.pp-bar h1 { font-size: 19px; font-weight: 800; letter-spacing: -.005em; }
-.pp { gap: 12px; }
-.pp-hero { padding: 18px 16px 14px; border-radius: 28px;
-  background:
-    radial-gradient(90% 60% at 100% 0%, color-mix(in srgb, var(--pc) 30%, transparent), transparent 62%),
-    radial-gradient(70% 50% at 0% 100%, color-mix(in srgb, var(--pc) 12%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--pc) 8%, var(--surface)), var(--surface));
-  box-shadow: 0 24px 48px -28px color-mix(in srgb, var(--pc) 60%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--pc) 26%, transparent), inset 0 1px 0 rgba(255,255,255,.06); }
-.pp-mark { position: absolute; right: -10px; top: 36px; font-size: 104px; line-height: 1; font-weight: 900; letter-spacing: -.04em;
-  font-variation-settings: "wdth" 75; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--pc) 34%, transparent); opacity: .55; pointer-events: none; user-select: none; }
-.pp-hero > *:not(.pp-mark) { position: relative; }
-.pp-hero-top { gap: 8px; }
-.pp-hero-top .pp-tick { margin-right: auto; font-size: 14px; letter-spacing: .06em;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 75%, #fff), var(--pc) 55%); box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--pc) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.35); }
-.pp-rank { font-variant-numeric: tabular-nums; }
-.pp-rank.first { color: #1b1404; background: linear-gradient(160deg, #ffe7a3, #d9a93f); }
-.pp-i { width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); border-radius: 50%; cursor: pointer; flex: none; }
+
+/* player page: ⓘ helpers, the analyst notes list and the private seal (on the original design) */
+.pp-i { width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); border-radius: 50%; cursor: pointer; flex: none; padding: 0; }
 .pp-i svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.pp-h .pp-i { margin: -6px -8px -6px 4px; }
-.pp-price { margin-top: 16px; gap: 4px 12px; }
-.pp-price b { font-size: 56px; letter-spacing: -.03em; }
-.pp-chg { display: inline-flex; gap: 6px; align-items: baseline; font-size: 15px; font-weight: 850; font-variant-numeric: tabular-nums; }
-.pp-chg em { font-style: normal; font-weight: 700; opacity: .8; }
-.pp-legend { gap: 6px 14px; }
-.pp-verdict { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding: 11px 14px; border-radius: 14px;
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
-.pp-verdict span { font-size: 12.5px; font-weight: 750; color: var(--ink-3); }
-.pp-verdict b { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.pp-card { border-radius: 24px; padding: 16px 16px 18px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 92%, #fff 0%), var(--surface));
-  box-shadow: var(--raise), inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent), inset 0 1px 0 rgba(255,255,255,.04); }
-.pp-h { align-items: center; margin-bottom: 14px; font-size: 16px; font-weight: 850; letter-spacing: -.005em; }
+.pp-hero-top .pp-rank { margin-left: auto; }
+.pp-hero-top .pp-i { margin: -4px -6px -4px 2px; }
+.pp-h { align-items: center; }
 .pp-h > span { margin-left: auto; }
-.pp-h > span + .pp-i { margin-left: 4px; }
+.pp-h .pp-i { margin: -6px -8px -6px 4px; }
 .pp-h:not(:has(> span)) .pp-i { margin-left: auto; }
-.pp-nums { gap: 0; grid-template-columns: repeat(3, 1fr); border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
-.pp-nums > div { padding: 12px 12px 11px; box-shadow: inset -1px -1px 0 var(--line); }
-.pp-nums b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.pp-nums b i { font-style: normal; color: var(--ink-3); margin: 0 2px; font-weight: 600; }
-.pp-nums b small { display: block; font-size: 11px; font-weight: 700; color: var(--ink-3); margin-top: 1px; }
-.pp-nums b.down { color: var(--loss); }
-/* Trading DNA */
-.pp-dna { background:
-    radial-gradient(80% 50% at 50% 0%, color-mix(in srgb, var(--pc) 16%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--pc) 5%, var(--surface)), var(--surface)); }
-.pp-arch { text-align: center; margin: -2px 0 4px; }
-.pp-arch b { display: inline-block; font-size: 23px; font-weight: 900; letter-spacing: -.015em;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 60%, #fff), #fff 55%, color-mix(in srgb, var(--pc) 60%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pp-helix { position: relative; margin: 6px -6px 0; }
-.pp-helix svg { width: 100%; height: 78px; display: block; overflow: visible; }
-.pp-helix .s { fill: none; stroke: var(--pc); stroke-width: 2.4; stroke-linecap: round; }
-.pp-helix .s.back { opacity: .35; } .pp-helix .s.front { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pc) 60%, transparent)); }
-.pp-helix line { stroke-width: 3.2; stroke-linecap: round; } .pp-helix line.win { stroke: var(--gain); } .pp-helix line.loss { stroke: var(--loss); }
-.pp-helix .n { fill: color-mix(in srgb, var(--pc) 70%, #fff); }
-.pp-helix > span { display: block; text-align: center; font-size: 11px; font-weight: 750; color: var(--ink-3); margin-top: 2px; }
-.pp-radar { margin: 10px auto 0; max-width: 300px; }
-.pp-radar svg { width: 100%; display: block; overflow: visible; }
-.pp-radar .ring { fill: none; stroke: color-mix(in srgb, var(--ink-3) 26%, transparent); stroke-width: 1; }
-.pp-radar .ring.out { stroke: color-mix(in srgb, var(--ink-3) 45%, transparent); }
-.pp-radar .spoke { stroke: color-mix(in srgb, var(--ink-3) 22%, transparent); stroke-width: 1; }
-.pp-radar .shape { fill: color-mix(in srgb, var(--pc) 32%, transparent); stroke: var(--pc); stroke-width: 2.2; stroke-linejoin: round;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--pc) 45%, transparent)); }
-.pp-radar .you { fill: none; stroke: color-mix(in srgb, var(--ink) 70%, transparent); stroke-width: 1.6; stroke-dasharray: 4 3; }
-.pp-radar .vx { fill: #fff; stroke: var(--pc); stroke-width: 2; }
-.pp-radar .lb { font-size: 10.5px; font-weight: 800; fill: var(--ink-2); font-family: inherit; }
-.pp-radar .vl { font-size: 11px; font-weight: 900; fill: var(--ink); font-family: inherit; font-variant-numeric: tabular-nums; }
-.pp-radar-key { display: flex; justify-content: center; gap: 16px; font-size: 11.5px; font-weight: 750; color: var(--ink-3); margin-top: 4px; }
-.pp-radar-key span { display: inline-flex; align-items: center; gap: 6px; }
-.pp-radar-key i { width: 14px; height: 3px; border-radius: 2px; background: var(--pc); }
-.pp-radar-key i.you { background: repeating-linear-gradient(90deg, var(--ink-2) 0 4px, transparent 4px 7px); }
-.pp-dna-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
-.pp-dna-stats > div { padding: 11px 10px; text-align: center; box-shadow: inset -1px 0 0 var(--line); }
-.pp-dna-stats span { display: block; font-size: 11px; font-weight: 750; color: var(--ink-3); }
-.pp-dna-stats b { display: block; font-size: 21px; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.pp-dna-stats em { display: block; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--ink-3); margin-top: 1px; white-space: nowrap; }
-/* rhythm */
-.pp-best { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 14px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
-.pp-best > div { padding: 9px 10px; box-shadow: inset -1px 0 0 var(--line); }
-.pp-best span { display: block; font-size: 11px; font-weight: 750; color: var(--ink-3); }
-.pp-best b { display: block; font-size: 14px; margin-top: 1px; }
-/* allocation and the private seal */
-.pp-only { margin: 12px 0 0; font-size: 11.5px; font-weight: 700; color: var(--ink-3); text-align: right; }
-.pp-seal { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0 6px; }
+.pp-price { margin-top: 12px; }
+.pp-take { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pp-take li { display: flex; gap: 10px; align-items: flex-start; }
+.pp-take li > i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; font-style: normal; font-weight: 900; font-size: 13px; }
+.pp-take .good > i { background: var(--gain-soft); color: var(--gain); } .pp-take .watch > i { background: color-mix(in srgb, #f5a524 18%, transparent); color: #f5a524; }
+.pp-take p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); } .pp-take b { color: var(--ink); }
+.pp-seal { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 4px; }
 .pp-seal svg { width: 64px; height: 64px; }
 .pp-seal .r1 { fill: color-mix(in srgb, var(--surface-2) 70%, transparent); stroke: color-mix(in srgb, var(--ink-3) 55%, transparent); stroke-width: 1.2; }
 .pp-seal .r2 { fill: none; stroke: color-mix(in srgb, var(--ink-3) 35%, transparent); stroke-width: 1; stroke-dasharray: 1.5 2.5; }
@@ -1928,13 +1861,3 @@ a { color: inherit; }
 .pp-seal .shackle { fill: none; stroke: color-mix(in srgb, var(--ink) 88%, transparent); stroke-width: 2.6; stroke-linecap: round; }
 .pp-seal .hole { fill: var(--surface); }
 .pp-seal b { font-size: 13px; font-weight: 850; letter-spacing: .18em; color: var(--ink-2); padding-left: .18em; }
-/* analyst notes */
-.pp-take ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.pp-take li { display: flex; gap: 11px; align-items: flex-start; }
-.pp-take li > i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; font-style: normal; font-weight: 900; font-size: 13px; }
-.pp-take .good > i { background: var(--gain-soft); color: var(--gain); } .pp-take .watch > i { background: color-mix(in srgb, #f5a524 18%, transparent); color: #f5a524; }
-.pp-take p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); } .pp-take b { color: var(--ink); }
-.pp-dna-stats em span { display: inline; font-size: inherit; font-weight: 750; margin: 0; }
-.pp-dna-stats em span.up { color: var(--gain); } .pp-dna-stats em span.down { color: var(--loss); }
-.pp-nums > div:nth-child(2) b { font-size: 14.5px; white-space: nowrap; letter-spacing: -.01em; }
-.pp-legend { font-size: 11px; gap: 5px 11px; }

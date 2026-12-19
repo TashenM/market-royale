@@ -21,24 +21,22 @@ Checked on MU (19 Dec): volume, trend, past year, bumpiness, earnings, analysts 
 add up (Friday 52.9M shares vs a usual 33.5M, 1.58× "Busy", the day after record results). Finnhub's free plan
 returns analyst ratings and key numbers.
 
-## Your stock: a page for each player (19 Dec, mockup v2 on `next`)
+## Your stock: a page for each player (19 Dec, mockup on `next`, original design)
 
 Each player is treated like their own stock: a share price that starts at **100.00** every stage and moves with
-their returns. Its own premium look in the player's colour (not the Insights style); explanations live in ⓘ
-helpers so the page stays clean.
+their returns, in the player's colour. (A "premium" restyle with a helix and hexagon was tried and reverted: the
+original design and its Trading DNA slider stay.) Explanations live in ⓘ helpers so the page stays clean.
 - **Where:** your page from "TASH · Your stock" on the dashboard (`#/me`); any player's page by tapping their row on
   the Ladder (`#/player/KEEG`), your own row included. Tapping the earnings number still opens the quick breakdown.
-- **Hero:** ticker chip, rank (gold when 1st), share price with today's move, an outlined ticker watermark, Week /
-  Stage chart against the S&P 500 (your line too on a friend's page), sells marked green or red, "vs S&P 500 +4.20 pts".
-- **Fundamentals:** worth, stage range, trades (this week), beta, max drawdown, top-ups, in a hairline grid.
-- **Trading DNA:** an archetype title ("Steady Swing Trader": style from holding time, word from the strongest
-  trait), a double helix of the last sells (each rung a sell, green up / red down, stronger for bigger), a six-trait
-  hexagon (Patience, Accuracy, Payoff, Discipline, Activity, Steadiness; on a friend's page your shape is drawn over
-  theirs), and win rate, payoff and average hold.
+- **Hero:** ticker, rank, share price with today's move, Week / Stage chart against the S&P 500 (your line too on a
+  friend's page), sells marked green or red, "Beating the market by 4.20 points this stage". No name line.
+- **Fundamentals:** worth, stage high, stage low, trades, swings vs market, biggest dip.
+- **Trading DNA:** Day trader / Swing trader / Investor slider from the average holding time, "sold up" ring, average
+  win vs loss, and bars for protected with a stop-loss, cash kept, profit locked by a stop-loss.
 - **Rhythm:** calendar of green and red days, best day, best weekday, streak.
-- **Allocation:** your sector split ("Visible only to you"); on a friend's page a lock seal marked "Private".
+- **Allocation:** your sector split ("Only you see this"); on a friend's page a lock seal marked "Private".
 - **Analyst notes:** strengths and watch-outs in plain words, plus rank over the stage.
-- **ⓘ helpers** on the price, Fundamentals, Trading DNA and Rhythm explain every term.
+- **ⓘ helpers** on the share price, Fundamentals, Trading DNA and Rhythm.
 - **Guide:** 5 steps (share price, against the market, Fundamentals, Trading DNA, analyst notes) on the first visit.
 
 Guide fixes found while testing (apply everywhere): the guide could start twice and stack two overlays (a screen

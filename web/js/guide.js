@@ -63,8 +63,8 @@ const TOURS = {
     { sel: ".pp-price", title: "Share price", text: "Every player starts each stage at 100. It moves with their returns." },
     { sel: ".pp-chart", title: "Against the market", text: "The line against the S&P 500. Dots mark sells: green sold up, red sold down." },
     { sel: ".pp-fund", title: "Fundamentals", text: "The key figures. Tap ⓘ on any section to see what each one means." },
-    { sel: ".pp-dna", title: "Trading DNA", text: "A trading style worked out from real trades: each rung of the helix is a sell, and the shape shows six traits." },
-    { sel: ".pp-take", title: "Analyst notes", text: "Strengths and things to watch, in plain words.", done: "Done" },
+    { sel: ".pp-dna", title: "Trading DNA", text: "A trading style worked out from real trades: how long positions are held, how often sells come out ahead, and how carefully risk is handled." },
+    { sel: ".pp-notes", title: "Analyst notes", text: "Strengths and things to watch, in plain words.", done: "Done" },
   ],
   insights: () => [
     { sel: ".insights .ins", title: "Insights", text: "Volume, trend and the past year at a glance, each with a line on what it means. Scroll down for earnings, analysts and news.", done: "Got it" },
