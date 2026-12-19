@@ -42,8 +42,9 @@ export async function playerPage(root, { ticker, mine } = {}) {
    The rules for when each section opens are kept on the server and never sent here: the server only says which
    sections are open for this player (d.open) and which opened in the last day (d.fresh). Closed sections send no data. */
 const NEW = `<em class="pp-newtag">New</em>`;
-function gate(k, d, html) {
+function gate(k, d, make) {
   if (!(d.open ?? []).includes(k)) return "";
+  const html = typeof make === "function" ? make() : make;
   if (!(d.fresh ?? []).includes(k)) return html;
   return html.replace('class="pp-card', 'class="pp-card pp-new').replace(/(<h2 class="pp-h">[^<]*)/, `$1${NEW}`);
 }
@@ -74,12 +75,12 @@ function page(d, range, rival) {
       ${num("Stage high", idx(x.high))}
       ${num("Stage low", idx(x.low))}
       ${num("Trades", String(d.numbers.trades))}
-      ${num("Swings vs market", `${d.numbers.beta.toFixed(1)}×`)}
+      ${num("Swings vs market", d.numbers.beta != null ? `${d.numbers.beta.toFixed(1)}×` : "–")}
       ${num("Biggest dip", `${d.numbers.drawdown.toFixed(1)}%`)}
     </div>
   </section>
 
-  ${gate("dna", d, `<section class="pp-card pp-dna">
+  ${gate("dna", d, () => `<section class="pp-card pp-dna">
     <h2 class="pp-h">Trading DNA${info("dna", "How Trading DNA is worked out")}</h2>
     ${style(d.dna)}
     <div class="pp-dna-row">
@@ -97,11 +98,11 @@ function page(d, range, rival) {
     </div>
   </section>`)}
 
-  ${gate("compare", d, compareCard(d, rival))}
+  ${gate("compare", d, () => compareCard(d, rival))}
 
-  ${gate("hours", d, hoursCard(d))}
+  ${gate("hours", d, () => hoursCard(d))}
 
-  ${gate("rhythm", d, `<section class="pp-card pp-rhythm">
+  ${gate("rhythm", d, () => `<section class="pp-card pp-rhythm">
     <h2 class="pp-h">Rhythm<span>${d.days.filter((x) => x.v > 0).length} of ${d.days.filter((x) => x.v != null).length} days green</span>${info("rhythm", "About the calendar")}</h2>
     ${calendar(d.days)}
     <div class="pp-best"><span>Best day <b class="up">${signed(Math.max(...d.days.map((x) => x.v ?? -1e9)))}</b></span><span>Best weekday <b>${esc(d.best_weekday)}</b></span><span>Streak <b>${d.streak} green</b></span></div>
@@ -120,7 +121,7 @@ function page(d, range, rival) {
       <b>Private</b></div>`}
   </section>
 
-  ${gate("notes", d, `<section class="pp-card pp-notes">
+  ${gate("notes", d, () => `<section class="pp-card pp-notes">
     <h2 class="pp-h">Analyst notes</h2>
     <ul class="pp-take">${d.takeaways.map((t) => `<li class="${t.kind}"><i>${t.kind === "good" ? "✓" : "!"}</i><p>${t.text}</p></li>`).join("")}</ul>
   </section>`)}

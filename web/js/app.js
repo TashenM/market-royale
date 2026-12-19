@@ -19,7 +19,7 @@ const routes = [
   [/^#\/activity$/, activity, "activity"],
   [/^#\/positions(?:\/([A-Za-z.\-]+))?$/, (el, p) => positions(el, p), "home", (m) => ({ symbol: m[1] })],
   [/^#\/me$/, (el) => playerPage(el, { mine: true }), "home"],
-  [/^#\/player\/([A-Za-z]+)$/, (el, p) => playerPage(el, p), "ladder", (m) => ({ ticker: m[1].toUpperCase() })],
+  [/^#\/player\/([A-Za-z0-9]+)$/, (el, p) => playerPage(el, p), "ladder", (m) => ({ ticker: m[1].toUpperCase() })],
 ];
 
 function tabs(current) {

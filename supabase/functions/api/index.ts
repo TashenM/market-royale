@@ -3,12 +3,14 @@
 //   { action: "bars", symbol, range: "1D"|"1W"|"1M"|"3M"|"1Y" }
 //   { action: "buy",  symbol, amount }
 //   { action: "sell", symbol, amount? , qty?, all? }
+//   { action: "profile", ticker? }                 (a player's stock page; no ticker = your own)
 //   { action: "insights", symbol }                 (volume, trend, past year, earnings, analysts, numbers, news; cached)
 //   { action: "protect", symbol, stop?, target? }   (stop-loss / take-profit on the whole position; both null clears)
 //   { action: "join", code, email, password, name }   (no sign-in needed: redeems an invite)
 import { cryptoBars, cryptoLive, cryptoQuote, cryptoSnapshots } from "../_shared/market.ts";
 import { admin, bars, clock, finnhubQuote, saveLogo, livePrice } from "../_shared/market.ts";
 import { insights } from "../_shared/insights.ts";
+import { profile } from "../_shared/profile.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -61,6 +63,12 @@ Deno.serve(async (req) => {
           await admin.from("prices").upsert({ symbol, last: q.c, last_at: at, prev_close: q.pc || null, source: "quote", updated_at: new Date().toISOString() });
         }
         return reply({ ...asset.data, quote: q && q.c > 0 ? q : null });
+      }
+      case "profile": {
+        // a player's own page; ticker is checked against the stage's players, never trusted as anything else
+        const t = typeof body.ticker === "string" && /^[A-Z0-9]{2,8}$/.test(body.ticker.toUpperCase()) ? body.ticker.toUpperCase() : null;
+        const out = await profile(user.id, t);
+        return reply(out, (out as { error?: string }).error ? 404 : 200);
       }
       case "insights": {
         const { data: a0 } = await admin.from("assets").select("kind,pair").eq("symbol", symbol).maybeSingle();
