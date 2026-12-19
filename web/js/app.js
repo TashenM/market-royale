@@ -3,6 +3,7 @@ import { db } from "./data.js";
 import { CONFIG } from "./config.js";
 import { icon, theme, startLogos, toast } from "./ui.js";
 import { state, signIn, home, trade, stock, activity, positions } from "./views.js";
+import { playerPage } from "./player.js";
 import { ladderScreen } from "./exchange.js";
 import { runGuide } from "./guide.js";
 import { esc } from "./fmt.js";
@@ -17,6 +18,8 @@ const routes = [
   [/^#\/stock\/([A-Za-z.\-]+)$/, (el, p) => stock(el, p), "trade", (m) => ({ symbol: m[1] })],
   [/^#\/activity$/, activity, "activity"],
   [/^#\/positions(?:\/([A-Za-z.\-]+))?$/, (el, p) => positions(el, p), "home", (m) => ({ symbol: m[1] })],
+  [/^#\/me$/, (el) => playerPage(el, { mine: true }), "home"],
+  [/^#\/player\/([A-Za-z0-9]+)$/, (el, p) => playerPage(el, p), "ladder", (m) => ({ ticker: m[1].toUpperCase() })],
 ];
 
 function tabs(current) {
@@ -37,7 +40,7 @@ async function render() {
     window.scrollTo(0, 0);
     try {
       await view(root.querySelector("main"), params ? params(m) : {});
-      runGuide(hash.startsWith("#/stock/") ? "stock" : hash.startsWith("#/positions") ? "positions" : tab);
+      runGuide(hash.startsWith("#/stock/") ? "stock" : hash.startsWith("#/positions") ? "positions" : hash.startsWith("#/me") || hash.startsWith("#/player/") ? "player" : tab);
     }
     catch (e) {
       console.error(e);

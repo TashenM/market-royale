@@ -3,6 +3,26 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.4.0 (19 December 2026): your own stock
+
+**Your stock: a page for every player**
+- Every player is treated like a stock: a share price that starts at 100.00 each stage and moves with your returns.
+  Open yours from "Your stock" on the dashboard, or tap any player's row on the Ladder (yours included).
+- The page: share price and today's move, a Week / Stage chart against the S&P 500 with your sells marked,
+  Fundamentals, Trading DNA (your style, win rate, wins vs losses, stop-loss habits), Comparison with another player,
+  When you trade best (the trading day as a timeline), Rhythm (green and red days), Trophies, Allocation and
+  Analyst notes. Tap ⓘ on a section for what each figure means.
+- Some sections appear over time as more of your trading is tracked. A section that has just appeared is marked New
+  for a day.
+- Privacy: a friend's page never shows what they hold. Their allocation is marked Private, and nothing on their page
+  names a stock.
+
+**Fixes**
+- The pop-up message no longer leaves a blurry white pill at the top of the screen on iPhones.
+- Insights headlines show the website they're from instead of "Fiscal.ai".
+- Guides: only one can run at a time (one could start twice and stack), and swiping on a guide's bubble no longer
+  scrolls the page behind it.
+
 ## 1.3.1 (18 December 2026): guide and Positions fixes
 
 - Guide: the page behind it can't be scrolled by hand any more, and the highlight now stays on its target when a

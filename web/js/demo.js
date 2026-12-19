@@ -272,6 +272,86 @@ export const demo = {
     return { symbol, name: NAMES[symbol] ?? symbol, exchange: "NASDAQ", quote: { c, pc, d: c - pc, dp: ((c - pc) / pc) * 100, o: pc * 1.002, h: c * 1.011, l: pc * 0.992, t: now / 1000 } };
   },
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
+  async profile(ticker) {
+    await wait(300);
+
+    const all = players;
+    const who = ticker ? all.find((x) => x.ticker === ticker) ?? all[0] : all[0];
+    const mine = who.id === "me";
+    const seed = [...who.ticker].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 11);
+    let k = seed; const rnd = () => ((k = (k * 1103515245 + 12345) >>> 0) % 10000) / 10000;
+    // the stage so far, every 2 hours from Monday 14 Dec
+    const t0 = Date.parse("2026-12-14T14:30:00Z"), t1 = Math.max(t0 + 4 * 864e5, Date.now() - 60e3);
+    const walk = (drift, vol, r) => { let v = 100, out = []; for (let t = t0; t <= t1; t += 2 * 3600e3) { v *= 1 + drift + (r() - 0.5) * vol; out.push([t, +v.toFixed(2)]); } return out; };
+    const target = { me: 106.4, p2: 108.9, p3: 101.7, p4: 96.8 }[who.id] ?? 102;
+    let series = walk(0, 0.016, rnd); const endV = series.at(-1)[1];
+    series = series.map(([t, v], i, arr) => [t, +(v + (target - endV) * (i / (arr.length - 1))).toFixed(2)]);
+    let k2 = 77; const r2 = () => ((k2 = (k2 * 1103515245 + 12345) >>> 0) % 10000) / 10000;
+    let spx = walk(0, 0.005, r2); const se = spx.at(-1)[1];
+    spx = spx.map(([t, v], i, arr) => [t, +(v + (102.2 - se) * (i / (arr.length - 1))).toFixed(2)]);
+    const vals = series.map((q) => q[1]);
+    const trades = series.filter((_, i) => i % 5 === 3).map(([t], i) => ({ t, kind: i % 3 === 2 ? "buy" : "sell", gain: (rnd() - 0.38) * 30 }));
+    const sells = trades.filter((x) => x.kind === "sell"), wins = sells.filter((x) => x.gain >= 0);
+    const days = [];
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(t0 + i * 864e5), wd = d.getUTCDay(), past = d.getTime() < t1;
+      days.push({ d: d.toISOString().slice(0, 10), v: !past ? null : wd % 6 === 0 ? (who.id === "me" ? +((rnd() - 0.45) * 6).toFixed(2) : null) : +((rnd() - 0.42) * 34).toFixed(2) });
+    }
+    let streak = 0; for (const x of [...days].reverse()) { if (x.v == null) continue; if (x.v > 0) streak++; else break; }
+    const tradingDays = days.filter((x, i) => x.v != null && i % 7 < 5).length, beatDays = Math.max(1, Math.round(tradingDays * 0.6));
+    const ranks = { me: [3, 3, 2, 2, 2], p2: [1, 2, 1, 1, 1], p3: [2, 1, 3, 3, 3], p4: [4, 4, 4, 4, 4] }[who.id] ?? [2, 2, 2];
+    const holdW = mine ? 3.1 : 0.4 + rnd() * 6, holdL = mine ? 0.9 : 0.3 + rnd() * 3;
+    const you = !mine ? { ticker: me.ticker, series: (() => { let kk = [...me.ticker].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 11); const rr = () => ((kk = (kk * 1103515245 + 12345) >>> 0) % 10000) / 10000; let w = walk(0, 0.016, rr); const e = w.at(-1)[1]; return w.map(([t, v], i, arr) => [t, +(v + (106.4 - e) * (i / (arr.length - 1))).toFixed(2)]); })() } : null;
+    return {
+      player: { id: who.id, name: who.display_name, ticker: who.ticker, color: who.color, me: mine, rank: ranks.at(-1), of: all.length },
+      index: { now: vals.at(-1), prev_close: vals.at(-5), high: Math.max(...vals), low: Math.min(...vals) },
+      spx_now: spx.at(-1)[1], series, spx, you, trades, week_from: Date.parse("2026-12-21T05:00:00Z") < t1 ? Date.parse("2026-12-21T05:00:00Z") : t0 + 2 * 864e5,
+      value: +(1100 * vals.at(-1) / 100).toFixed(2), topups: 100,
+      numbers: { trades: trades.length, trades_week: Math.min(trades.length, 4 + Math.round(rnd() * 5)), beta: mine ? 1.6 : 0.7 + rnd() * 1.6, drawdown: -((Math.max(...vals) - Math.min(...vals.slice(vals.indexOf(Math.max(...vals))))) / Math.max(...vals) * 100) },
+      dna: { avg_hold_days: mine ? 2.4 : [0.3, 6.5, 14][who.id === "p2" ? 0 : who.id === "p3" ? 1 : 2], wins: wins.length, sells: sells.length,
+        avg_win: +(8 + rnd() * 10).toFixed(2), avg_loss: +(4 + rnd() * 8).toFixed(2), protected_pct: mine ? 72 : 20 + rnd() * 70, cash_pct: mine ? 18 : 5 + rnd() * 40, locks: mine ? 3 : Math.round(rnd() * 3) },
+      days, streak, best_weekday: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][seed % 5],
+      sectors: mine ? [["Tech", 46], ["Crypto", 18], ["Cars", 14], ["Funds", 12], ["Cash", 10]] : null,
+      takeaways: mine ? [
+        { kind: "good", text: `Your winners run longer than your losers (<b>${holdW.toFixed(1)} days</b> vs <b>${holdL.toFixed(1)}</b>). Cutting losses early is what good traders do.` },
+        { kind: "watch", text: "3 of your last 4 losses had no stop-loss. A stop could have limited them." },
+        { kind: "good", text: `You've beaten the S&P 500 on ${beatDays} of ${tradingDays} days so far.` },
+        { kind: "watch", text: "61% of your profit came from one stock (NVDA). One bad day there would hit you hard." },
+      ] : [
+        { kind: who.id === "p2" ? "good" : "watch", text: who.id === "p2" ? "Trades often and keeps most of them small. Quick in, quick out." : "Holds through dips more than most players." },
+        { kind: "good", text: `Has beaten the S&P 500 on ${Math.max(1, tradingDays - 1 - (seed % 2))} of ${tradingDays} days so far.` },
+        { kind: "watch", text: `Only ${Math.round(20 + rnd() * 30)}% of positions had a stop-loss.` },
+      ],
+      rank_hist: ranks,
+      // which sections are open, as the server would say (no rules here); ?reveal shows Analyst notes as new
+      open: { me: ["rhythm", "compare", "dna", "notes"], p2: ["rhythm", "compare", "dna", "notes", "hours"], p3: ["rhythm", "compare", "dna", "notes", "hours"], p4: [] }[who.id],
+      fresh: mine && location.search.includes("reveal") ? ["notes"] : [],
+      more: mine,
+      cmp_self: { price: 106.4, win: 63, payoff: 1.1, protected: 72, green: 3, dip: -1.2, hold: 2.4 },
+      rivals: mine ? [
+        { ticker: "KEEG", color: "#ff8a3d", rows: ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: 108.9, win: 50, payoff: 1.9, protected: 24, green: 3, dip: -1.3, hold: 0.3, h2h: [2, 3] },
+        { ticker: "AISH", color: "#20c997", rows: ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: 101.7, win: 57, payoff: 1.3, protected: 55, green: 2, dip: -2.4, hold: 6.5, h2h: [4, 1] },
+        { ticker: "LIAM", color: "#d14dd6", rows: ["price", "dip"], price: 96.8, win: 33, payoff: 0.8, protected: 40, green: 1, dip: -4.1, hold: 14, h2h: [5, 0] },
+      ] : null,
+      vs_you: mine ? null : { ticker: who.ticker, color: who.color, rows: who.id === "p4" ? ["price", "dip"] : ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: vals.at(-1), win: Math.round((wins.length / Math.max(1, sells.length)) * 100), payoff: 1.9, protected: 24, green: days.filter((q) => q.v > 0).length, dip: -1.3, hold: 0.3,
+        h2h: { p2: [3, 2], p3: [1, 4], p4: [0, 5] }[who.id] ?? [2, 3] },
+      you_color: me.color,
+
+      hours: (() => {
+        // each sell at its minute after the open (9:30 New York = 16:30 here): busy at the open, a few in the afternoon
+        const n = mine ? 12 : 26, trades = [];
+        for (let i = 0; i < n; i++) {
+          const zone = rnd(), m = zone < 0.45 ? rnd() * 50 : zone < 0.6 ? 120 + rnd() * 60 : zone < 0.85 ? 300 + rnd() * 89 : rnd() * 389;
+          trades.push({ m: Math.round(m), gain: +((rnd() - (m < 50 ? 0.3 : 0.55)) * 30).toFixed(2) });
+        }
+        return { open_local: 16 * 60 + 30, trades, other: mine ? { n: 3 } : null };
+      })(),
+      trophies: { me: [{ kind: "swing", when: "Week 1" }], p2: [{ kind: "day", when: "Week 1" }, { kind: "day", when: "Week 2" }, { kind: "podium", when: "Stage 1" }], p3: [], p4: [] }[who.id] ?? [],
+      // on a friend's page, your own traits are drawn over theirs
+      you_dna: mine ? null : { avg_hold_days: 2.4, wins: 5, sells: 8, avg_win: 8.35, avg_loss: 7.92, protected_pct: 72, cash_pct: 18, locks: 3 },
+      you_numbers: mine ? null : { trades_week: 6, drawdown: -1.2 },
+    };
+  },
   async insights(symbol) {
     await wait(350);
     const h = [...symbol].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), r = (k) => ((h >>> k) % 1000) / 1000;

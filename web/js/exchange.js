@@ -296,7 +296,7 @@ function board(m, open, stageView) {
     const gap = ahead ? `<span class="wl-gap">${money(ahead.now - p.now + 0.01)} to catch ${esc(ahead.ticker)}</span>` : next ? `<span class="wl-gap lead">${money(p.now - next.now)} ahead</span>` : "";
     const day = !open ? `<span class="wl-day">Market closed</span>`
       : p.today_pct != null ? `<span class="wl-badge ${p.today_pct >= 0 ? "up" : "down"}">${p.today_pct >= 0 ? "▲" : "▼"} ${Math.abs(p.today_pct).toFixed(2)}%</span>` : "";
-    return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" data-id="${esc(p.id)}" style="--pc:${esc(p.color)};--i:${i}">
+    return `<div class="wl r${p.rank} ${lead ? "lead" : ""} ${p.me ? "me" : ""}" data-id="${esc(p.id)}" role="link" tabindex="0" aria-label="${p.me ? "Your stock page" : `${esc(p.name)}'s stock page`}" style="--pc:${esc(p.color)};--i:${i}">
       ${lead ? `<span class="wl-ribbon">Leader</span>` : ""}
       ${rankCard(p.rank)}
       <div class="wl-id"><div class="wl-line"><span class="xtick">${esc(p.ticker)}</span>${lead ? `<span class="crown" aria-hidden="true"></span>` : ""}${move}${trophies(p)}</div>
@@ -397,8 +397,11 @@ export async function ladderScreen(root, params = {}) {
   drawRace(body.querySelector(".race-chart"), m, { winners });
   const scopeLabel = view === "today" ? (isToday ? "Today" : dayName) : view === "week" ? `Week ${week} so far` : `Stage ${stage.number}`;
   body.querySelector(".xboard").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-brk]"); if (!b) return;
-    const p = m.players.find((x) => String(x.id) === b.dataset.brk); if (p) breakdown(p, scopeLabel);
+    const b = e.target.closest("[data-brk]");
+    if (b) { const p = m.players.find((x) => String(x.id) === b.dataset.brk); if (p) breakdown(p, scopeLabel); return; }
+    // anywhere else on a player's row opens their own stock page
+    const row = e.target.closest(".wl[data-id]"); if (!row) return;
+    const p = m.players.find((x) => String(x.id) === row.dataset.id); if (p?.ticker) { navigator.vibrate?.(4); location.hash = `#/player/${p.ticker}`; }
   });
   body.querySelectorAll(".wl-val b[data-v]").forEach((b) => { const v = Number(b.dataset.v); if (!reduceMotion()) countUp(b, v, signed, 1000); });
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => ladderScreen(root, { view: "stage", stage: b.dataset.st }));
