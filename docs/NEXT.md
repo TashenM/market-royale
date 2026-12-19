@@ -40,22 +40,28 @@ original design and its Trading DNA slider stay.) Explanations live in ⓘ helpe
   then share price, win rate, payoff, protected, green days, biggest dip and average hold, each with a bar leaning to
   whoever is ahead and the better figure marked, and "KEEG leads 3 to 2 on the stats". On your page you pick the rival
   (KEEG / AISH / LIAM); on a friend's page it's them against you. No holdings involved.
-- **When you trade best:** trades by half hour of the US trading day, in your time (16:30 to 23:00), bar height for
-  how many, colour for how they turned out; the best half hour marked, with its average result and the count of coin
-  trades outside stock hours.
+- **When you trade best:** the US trading day as a vertical timeline, open at the top and close at the bottom, in
+  your time. A ruler on the left with ticks every 5 minutes (longer each quarter hour, labelled each half hour) and
+  faint half-hour guide lines across; down the middle a heat strip of how often trades happen in each 10-minute block
+  (busiest half hour outlined), flanked by fine 5-minute ticks; every sell is a dot at its exact minute, wins to the
+  right and losses to the left, further out and larger for bigger results, with the best and worst labelled.
+  Underneath: busiest half hour, best and worst trade with their times, and coin trades outside stock hours.
 - **Trophies:** a small shelf with three cups (Day trader gold, Swing trader silver, Stage podium bronze), a count
   when won more than once and when, dashed outlines for ones not won yet.
 - **Rhythm colours:** a clear scale from deep red (worst days) through soft shades to bright green (best days), with
   a key.
-- **Unlocks:** sections open as a player trades. Always open: share price, chart, Fundamentals, Allocation, Trophies.
-  Rhythm and Comparison after 3 trading days, Trading DNA after 5 sells, Analyst notes after 10 trades, When you trade
-  best after 15 trades. Locked sections show a blurred preview, a lock and progress ("12 of 15 trades"); a friend's
-  page shows their progress. The first time a section opens on your page it reveals with a shimmer and an "Unlocked"
-  badge (once). Unlocks count across the whole season. Real build: progress from orders and snapshots, the unlocks
-  already seen saved with the player (like the guide), not just on the phone.
-- **Guide** now: share price, Fundamentals, Trading DNA, Comparison, "Unlock more" (when something is locked),
-  Analyst notes; steps for locked sections are skipped. Tested on your page, a friend with everything open and a
-  friend with most sections locked.
+- **Unlocks, kept quiet:** sections open as a player trades, but nothing is shown before then: no locks, previews or
+  targets, so nobody trades just to fill a counter. Always there: share price, chart, Fundamentals, Allocation,
+  Trophies. Rhythm and Comparison after 3 trading days, Trading DNA after 5 sells, Analyst notes after 10 trades,
+  When you trade best after 15 trades (thresholds aren't shown anywhere). Your own page has one small line at the
+  bottom while anything is still hidden: "More insights appear here as more of your trading is tracked." A section
+  that opens carries a "New" tag next to its title for 24 hours, then it's simply part of the page. A friend's page
+  shows only what's open for them. Real build: the date each section opened is saved with the player on the server.
+- **Comparison only compares what both have:** a stat appears only when both players have unlocked the section it
+  comes from (win rate, payoff, protected and average hold need Trading DNA; green days needs Rhythm). Share price,
+  biggest dip and days ahead are always there.
+- **Guide** now: share price, Fundamentals, Trading DNA, Comparison, Analyst notes; steps for sections that aren't
+  open yet are skipped. Tested on your page, a friend with everything open and a friend with most sections hidden.
 - **ⓘ helpers** on the share price, Fundamentals, Trading DNA and Rhythm.
 - **Guide:** 5 steps (share price, against the market, Fundamentals, Trading DNA, analyst notes) on the first visit.
 

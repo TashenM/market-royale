@@ -48,28 +48,23 @@ export const UNLOCKS = {
 };
 const need = (k) => { const u = UNLOCKS[k]; return u.days ? ["days", u.days, "trading days"] : u.sells ? ["sells", u.sells, "sells"] : ["trades", u.trades, "trades"]; };
 const isOpen = (k, d) => { const [f, n] = need(k); return (d.progress?.[f] ?? 0) >= n; };
-// sections seen unlocked before, so a newly unlocked one gets its reveal only once
-const seenKey = (d) => `mr.unlocked.${d.player.ticker}`;
-// the very first visit has nothing to compare with, so nothing "reveals" then; after that, only newly opened sections do
-const seenOpen = (d) => { try { const v = localStorage.getItem(seenKey(d)); return v == null ? Object.keys(UNLOCKS) : JSON.parse(v); } catch { return Object.keys(UNLOCKS); } };
+// when each section opened for this player (the real build keeps this with the player on the server)
+const openKey = (d) => `mr.unlocks.${d.player.ticker}`;
+const openedAt = (d) => { try { return JSON.parse(localStorage.getItem(openKey(d)) || "null"); } catch { return null; } };
 function remember(d) {
   if (!d.player.me) return;
-  try { localStorage.setItem(seenKey(d), JSON.stringify(Object.keys(UNLOCKS).filter((k) => isOpen(k, d)))); } catch { /* private mode */ }
+  // the very first visit records what's already open as old news; after that each newly opened section gets today's date
+  const was = openedAt(d), now = Date.now(), map = { ...(was ?? {}) };
+  for (const k of Object.keys(UNLOCKS)) if (isOpen(k, d) && map[k] == null) map[k] = was ? now : 0;
+  try { localStorage.setItem(openKey(d), JSON.stringify(map)); } catch { /* private mode */ }
 }
-const LOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>`;
+const isNew = (k, d) => { const t = (openedAt(d) ?? {})[k]; return d.player.me && t != null && t > 0 && Date.now() - t < 864e5; };
+const NEW = `<em class="pp-newtag">New</em>`;
+// a section that isn't open yet simply isn't there; a newly opened one carries "New" for a day
 function gate(k, d, html) {
-  const p = d.player;
-  if (isOpen(k, d)) return seenOpen(d).includes(k) || !p.me ? html : html.replace('class="pp-card', 'class="pp-card pp-new');
-  const [f, n, word] = need(k), have = Math.min(n, d.progress?.[f] ?? 0);
-  return `<section class="pp-card pp-locked" data-lock="${k}">
-    <div class="pp-ghost" aria-hidden="true"><i></i><i></i><i></i><i class="w"></i></div>
-    <div class="pp-lockin">
-      <span class="pp-lockicon">${LOCK}</span>
-      <b>${p.me ? UNLOCKS[k].title : UNLOCKS[k].title.replace("you trade", "they trade")}</b>
-      <div class="pp-lockbar"><i style="width:${(have / n) * 100}%"></i></div>
-      <em>${p.me ? "" : `${esc(p.ticker)}: `}${have} of ${n} ${word}</em>
-    </div>
-  </section>`;
+  if (!isOpen(k, d)) return "";
+  if (!isNew(k, d)) return html;
+  return html.replace('class="pp-card', 'class="pp-card pp-new').replace(/(<h2 class="pp-h">[^<]*)/, `$1${NEW}`);
 }
 
 function page(d, range, rival) {
@@ -147,7 +142,8 @@ function page(d, range, rival) {
   ${gate("notes", d, `<section class="pp-card pp-notes">
     <h2 class="pp-h">Analyst notes</h2>
     <ul class="pp-take">${d.takeaways.map((t) => `<li class="${t.kind}"><i>${t.kind === "good" ? "✓" : "!"}</i><p>${t.text}</p></li>`).join("")}</ul>
-  </section>`)}`;
+  </section>`)}
+  ${mine && Object.keys(UNLOCKS).some((k) => !isOpen(k, d)) ? `<p class="pp-more">More insights appear here as more of your trading is tracked.</p>` : ""}`;
 }
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
@@ -193,6 +189,7 @@ function calendar(days) {
 }
 
 /* ---------- Comparison: you and another player, side by side ---------- */
+const has = (k, prog) => { const [f, n] = need(k); return (prog?.[f] ?? 0) >= n; };
 function compareCard(d, rivalTicker) {
   const p = d.player, mine = p.me;
   // on your page you pick a rival; on a friend's page it's always them against you
@@ -203,11 +200,12 @@ function compareCard(d, rivalTicker) {
   const R = mine ? { ticker: r.ticker, color: r.color } : { ticker: p.ticker, color: p.color };
   const left = d.cmp_self, right = r;
   const h2h = mine ? r.h2h : [r.h2h[1], r.h2h[0]];
+  const both = (k) => !k || (has(k, mine ? d.progress : d.self_progress) && has(k, mine ? r.progress : d.progress));
   const rows = [
-    ["Share price", (x) => x.price.toFixed(2), "hi"], ["Win rate", (x) => `${x.win}%`, "hi"], ["Payoff", (x) => `${x.payoff.toFixed(1)}×`, "hi"],
-    ["Protected", (x) => `${x.protected}%`, "hi"], ["Green days", (x) => String(x.green), "hi"], ["Biggest dip", (x) => `${x.dip.toFixed(1)}%`, "hi"],
-    ["Avg hold", (x) => x.hold < 1 ? `${Math.max(1, Math.round(x.hold * 6.5))}h` : `${x.hold.toFixed(1)}d`, ""],
-  ];
+    ["Share price", (x) => x.price.toFixed(2), "hi", null], ["Win rate", (x) => `${x.win}%`, "hi", "dna"], ["Payoff", (x) => `${x.payoff.toFixed(1)}×`, "hi", "dna"],
+    ["Protected", (x) => `${x.protected}%`, "hi", "dna"], ["Green days", (x) => String(x.green), "hi", "rhythm"], ["Biggest dip", (x) => `${x.dip.toFixed(1)}%`, "hi", null],
+    ["Avg hold", (x) => x.hold < 1 ? `${Math.max(1, Math.round(x.hold * 6.5))}h` : `${x.hold.toFixed(1)}d`, "", "dna"],
+  ].filter((row) => both(row[3]));
   const key = { "Share price": "price", "Win rate": "win", "Payoff": "payoff", "Protected": "protected", "Green days": "green", "Biggest dip": "dip", "Avg hold": "hold" };
   const score = [0, 0];
   const body = rows.map(([label, f, rule]) => {
@@ -235,28 +233,60 @@ function compareCard(d, rivalTicker) {
   </section>`;
 }
 
-/* ---------- When you trade best: trades by time of day, coloured by how they turned out ---------- */
+/* ---------- When you trade best: the trading day as a vertical timeline ----------
+   Open at the top, close at the bottom, ticks every 5 minutes. Down the middle a heat strip shows how often trades
+   happen (10-minute blocks); each trade is a dot at its exact minute: wins to the right, losses to the left, further
+   out and larger for bigger results. The best and worst are labelled. */
 function hoursCard(d) {
-  const h = d.hours; if (!h) return "";
-  const maxN = Math.max(...h.bins.map((b) => b.n), 1), maxA = Math.max(...h.bins.map((b) => Math.abs(b.avg)), 1);
-  const best = h.bins.reduce((m, b, i) => (b.n >= 2 && b.avg > (h.bins[m]?.avg ?? -1e9) ? i : m), 0);
-  const W = 320, H = 92, bw = W / h.bins.length;
-  const bars = h.bins.map((b, i) => {
-    const bh = b.n ? 10 + (b.n / maxN) * (H - 30) : 3, lvl = Math.max(1, Math.ceil(Math.min(1, Math.abs(b.avg) / maxA) * 4));
-    return `<rect x="${(i * bw + 2).toFixed(1)}" y="${(H - 14 - bh).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="${!b.n ? "none" : b.avg >= 0 ? `g${lvl}` : `r${lvl}`}${i === best ? " best" : ""}"/>`;
-  }).join("");
-  const bx = best * bw + bw / 2;
+  const h = d.hours; if (!h?.trades?.length) return "";
+  const T = h.trades, W = 340, top = 22, span = 404, H = top + span + 20;
+  const RUL = 44, cx = 196, lane = 112;              // ruler on the left, heat strip at cx, a lane each side of it
+  const Y = (m) => top + (m / 390) * span;
+  const local = (m) => { const t = h.open_local + m; return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  let grid = "", ruler = "", flank = "";
+  for (let m = 0; m <= 390; m += 5) {
+    const major = m % 30 === 0, mid = m % 15 === 0, y = Y(m).toFixed(1);
+    const len = major ? 10 : mid ? 6 : 3;
+    ruler += `<line x1="${RUL - len}" x2="${RUL}" y1="${y}" y2="${y}" class="tk${major ? " mj" : mid ? " md" : ""}"/>`;
+    flank += `<line x1="${cx - 9 - (major ? 5 : mid ? 3.5 : 2)}" x2="${cx - 9}" y1="${y}" y2="${y}" class="fk${major ? " mj" : ""}"/><line x1="${cx + 9}" x2="${cx + 9 + (major ? 5 : mid ? 3.5 : 2)}" y1="${y}" y2="${y}" class="fk${major ? " mj" : ""}"/>`;
+    if (major) {
+      ruler += `<text x="${RUL - 14}" y="${(+y + 3.5).toFixed(1)}" text-anchor="end" class="tl">${local(m)}</text>`;
+      grid += `<line x1="${RUL + 4}" x2="${W - 2}" y1="${y}" y2="${y}" class="gl"/>`;
+    }
+  }
+  // how often: 10-minute blocks down the strip
+  const bins = Array(39).fill(0); T.forEach((t) => bins[Math.min(38, Math.floor(t.m / 10))]++);
+  const maxB = Math.max(...bins, 1);
+  const heat = bins.map((n, i) => `<rect x="${cx - 7}" y="${Y(i * 10).toFixed(1)}" width="14" height="${(Y(10) - top + 0.6).toFixed(1)}" style="opacity:${n ? (0.2 + 0.8 * n / maxB).toFixed(2) : 0.07}" class="hb"/>`).join("");
+  let bi = 0, bn = -1; for (let i = 0; i < 37; i++) { const n = bins[i] + bins[i + 1] + bins[i + 2]; if (n > bn) { bn = n; bi = i; } }
+  const busy = `<rect x="${cx - 10.5}" y="${Y(bi * 10).toFixed(1)}" width="21" height="${(Y(30) - top).toFixed(1)}" rx="5" class="busy"/>`;
+  // each sell at its minute: wins to the right, losses to the left, further out and larger for bigger results
+  const max = Math.max(...T.map((t) => Math.abs(t.gain)), 1);
+  const lvl = (g) => Math.max(1, Math.ceil(Math.min(1, Math.abs(g) / max) * 4));
+  const xOf = (t) => { const f = Math.abs(t.gain) / max; return t.gain >= 0 ? cx + 22 + f * (lane - 16) : cx - 22 - f * (lane - 16); };
+  const dots = T.map((t) => `<circle cx="${xOf(t).toFixed(1)}" cy="${Y(t.m).toFixed(1)}" r="${(2.4 + (Math.abs(t.gain) / max) * 3.4).toFixed(1)}" class="${t.gain >= 0 ? `g${lvl(t.gain)}` : `r${lvl(t.gain)}`}"/>`).join("");
+  const best = T.reduce((m, t) => (t.gain > m.gain ? t : m), T[0]), worst = T.reduce((m, t) => (t.gain < m.gain ? t : m), T[0]);
+  const pin = (t) => {
+    const x = xOf(t), y = Y(t.m), up = t.gain >= 0;
+    return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y - 6).toFixed(1)}" y2="${(y - 13).toFixed(1)}" class="pl ${up ? "up" : "down"}"/>
+      <text x="${x.toFixed(1)}" y="${(y - 16).toFixed(1)}" text-anchor="middle" class="pin ${up ? "up" : "down"}">${signed(t.gain)}</text>`;
+  };
   return `<section class="pp-card pp-hours">
-    <h2 class="pp-h">When ${d.player.me ? "you trade" : "they trade"} best${info("hours", "About this chart")}</h2>
-    <svg class="pp-hours-c" viewBox="0 0 ${W} ${H}" aria-label="Trades by time of day">
-      ${bars}<text x="${bx}" y="10" text-anchor="middle" class="bl">Best</text>
-      ${h.ticks.map(([i, t]) => `<text x="${(i * bw).toFixed(1)}" y="${H - 1}" text-anchor="${i === 0 ? "start" : i >= h.bins.length ? "end" : "middle"}" class="tk">${t}</text>`).join("")}
+    <h2 class="pp-h">When ${d.player.me ? "you trade" : "they trade"} best${info("hours", "About this timeline")}</h2>
+    <div class="pp-hours-key"><span><i class="l"></i>Losses</span><span><i class="h"></i>How often</span><span><i class="w"></i>Wins</span></div>
+    <svg class="pp-time" viewBox="0 0 ${W} ${H}" aria-label="Trades through the trading day">
+      ${grid}
+      <text x="${cx}" y="12" text-anchor="middle" class="ed">Open</text>
+      <line x1="${RUL}" x2="${RUL}" y1="${top}" y2="${top + span}" class="spine"/>
+      ${ruler}${flank}${heat}${busy}${dots}${pin(best)}${worst.gain < 0 ? pin(worst) : ""}
+      <text x="${cx}" y="${H - 4}" text-anchor="middle" class="ed">Close</text>
     </svg>
     <div class="pp-hours-f">
-      <div><span>Best time</span><b>${esc(h.bins[best].label)}</b></div>
-      <div><span>Average there</span><b class="up">${signed(h.bins[best].avg)}</b></div>
-      ${h.other ? `<div><span>Outside stock hours</span><b>${h.other.n} coin trade${h.other.n === 1 ? "" : "s"}</b></div>` : ""}
+      <div><span>Busiest</span><b>${local(bi * 10)}–${local(bi * 10 + 30)}</b></div>
+      <div><span>Best trade</span><b class="up">${signed(best.gain)}</b><em>at ${local(best.m)}</em></div>
+      ${worst.gain < 0 ? `<div><span>Worst trade</span><b class="down">${signed(worst.gain)}</b><em>at ${local(worst.m)}</em></div>` : ""}
     </div>
+    ${h.other ? `<p class="pp-hours-o">Plus ${h.other.n} coin trade${h.other.n === 1 ? "" : "s"} outside stock hours</p>` : ""}
   </section>`;
 }
 
@@ -341,9 +371,10 @@ function explain(k, p) {
       ["Each row", "The bar leans towards whoever is ahead. The better figure is highlighted. A smaller dip is better."],
       ["Avg hold", "Shown for interest: holding longer or shorter isn't better or worse."]]],
     hours: ["When you trade best", [
-      ["The bars", "Trades grouped by the half hour they were placed in, in your time. Taller means more trades."],
-      ["The colour", "How those trades turned out on average: bright green for the best, deep red for the worst."],
-      ["Outside stock hours", "Coin trades placed while the stock market was closed."]]],
+      ["The line", "The US trading day from open (top) to close (bottom), in your time. Small ticks every 5 minutes, labels every half hour."],
+      ["The strip", "How often trades happen in each 10-minute block: brighter means more. The outlined part is the busiest half hour."],
+      ["The dots", "Each sell at the minute it happened: wins to the right, losses to the left. Further out and larger means a bigger result."],
+      ["Coins", "Coin trades outside stock hours are counted underneath."]]],
     rhythm: ["Rhythm", [
       ["Each square", `One day of the stage: bright green for ${who === "you" ? "your" : `${who}'s`} best days, deep red for the worst, softer shades for smaller moves.`],
       ["Weekends", "Count only when coins are held, since stocks don't trade then."],

@@ -64,7 +64,6 @@ const TOURS = {
     { sel: ".pp-fund", title: "Fundamentals", text: "The key figures. Tap ⓘ on any section to see what each one means." },
     { sel: ".pp-dna", title: "Trading DNA", text: "A trading style worked out from real trades: how long positions are held, how often sells come out ahead, and how carefully risk is handled." },
     { sel: ".pp-cmp", title: "Comparison", text: "Side by side with another player, and how many days each finished ahead." },
-    { sel: ".pp-locked", title: "Unlock more", text: "More sections open up as you trade. Each one shows how close it is." },
     { sel: ".pp-notes", title: "Analyst notes", text: "Strengths and things to watch, in plain words.", done: "Done" },
   ],
   insights: () => [

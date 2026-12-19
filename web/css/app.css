@@ -1950,3 +1950,34 @@ a { color: inherit; }
 .pp-shelf-plank { display: none; }
 .pp-shelf-row::after { content: ""; position: absolute; left: 2px; right: 2px; top: 47px; height: 7px; z-index: -1; border-radius: 4px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--ink-3) 45%, var(--surface-2)), var(--surface-2)); box-shadow: 0 7px 12px -6px rgba(0,0,0,.7); }
+
+/* ---------- player page: "New" for a day, the quiet note, and the trading-day timeline ---------- */
+.pp-newtag { font-style: normal; font-size: 10.5px; font-weight: 850; padding: 2px 8px; border-radius: 99px; margin-left: 8px; color: #fff;
+  background: var(--pc, #5b5bff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc, #5b5bff) 22%, transparent); }
+.pp-new::before { content: none; }
+.pp-more { margin: 2px 0 0; text-align: center; font-size: 11.5px; color: var(--ink-3); opacity: .8; }
+.pp-hours-key { display: flex; justify-content: center; gap: 14px; margin: -4px 0 6px; font-size: 11px; font-weight: 750; color: var(--ink-3); }
+.pp-hours-key span { display: inline-flex; align-items: center; gap: 5px; }
+.pp-hours-key i { width: 9px; height: 9px; border-radius: 50%; }
+.pp-hours-key i.l { background: #c0213f; } .pp-hours-key i.w { background: #22b07c; }
+.pp-hours-key i.h { width: 6px; height: 12px; border-radius: 3px; background: var(--pc, #5b5bff); }
+.pp-time { width: 100%; display: block; overflow: visible; }
+.pp-time .spine { stroke: color-mix(in srgb, var(--ink-3) 50%, transparent); stroke-width: 1; }
+.pp-time .hb { fill: var(--pc, #5b5bff); }
+.pp-time .busy { fill: none; stroke: #fff; stroke-width: 1.3; opacity: .85; }
+.pp-time .tk { stroke: color-mix(in srgb, var(--ink-3) 55%, transparent); stroke-width: 1; }
+.pp-time .tk.md { stroke: color-mix(in srgb, var(--ink-3) 80%, transparent); }
+.pp-time .tk.mj { stroke: var(--ink-2); stroke-width: 1.3; }
+.pp-time .tl { font-size: 10px; font-weight: 750; fill: var(--ink-3); font-family: inherit; font-variant-numeric: tabular-nums; }
+.pp-time .ed { font-size: 10px; font-weight: 850; fill: var(--ink-2); font-family: inherit; }
+.pp-time circle { stroke: var(--surface); stroke-width: 1.2; }
+.pp-time .g1 { fill: #1f7a5a; } .pp-time .g2 { fill: #22b07c; } .pp-time .g3 { fill: #2fd393; } .pp-time .g4 { fill: #3cf0a6; }
+.pp-time .r1 { fill: #a3354d; } .pp-time .r2 { fill: #c0213f; } .pp-time .r3 { fill: #a3102f; } .pp-time .r4 { fill: #7d0a22; }
+.pp-time .pin { font-size: 10.5px; font-weight: 900; font-family: inherit; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.pp-time .pin.up { fill: #3cf0a6; } .pp-time .pin.down { fill: #ff5a78; }
+.pp-hours-f em { display: block; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+.pp-hours-o { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-3); }
+.pp-time .gl { stroke: color-mix(in srgb, var(--ink-3) 16%, transparent); stroke-width: 1; stroke-dasharray: 1 3; }
+.pp-time .fk { stroke: color-mix(in srgb, var(--ink-3) 45%, transparent); stroke-width: .9; } .pp-time .fk.mj { stroke: var(--ink-3); }
+.pp-time .pl { stroke-width: 1.2; } .pp-time .pl.up { stroke: #3cf0a6; } .pp-time .pl.down { stroke: #ff5a78; }
+.pp-hours-f { justify-content: space-between; }
