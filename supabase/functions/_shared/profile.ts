@@ -93,7 +93,11 @@ async function spyHourly(fromIso: string): Promise<Pt[]> {
 const at = (pts: Pt[], t: number) => { let v: number | null = null; for (const [x, y] of pts) { if (x <= t) v = y; else break; } return v ?? pts[0]?.[1] ?? null; };
 
 /* ---------- the page ---------- */
+// player pages open at midnight on 21 Dec 2026, South African time; until then everyone sees "Coming soon"
+const OPENS = Date.parse("2026-12-20T22:00:00Z");
+
 export async function profile(callerId: string, ticker: string | null) {
+  if (Date.now() < OPENS) return { soon: true };
   const { data: stage } = await admin.from("stages").select("id,number,starts_on,ends_on,status").eq("status", "active").maybeSingle();
   if (!stage) return { error: "Player pages open while a stage is running." };
   const { data: accRows } = await admin.from("accounts").select("id,player_id,cash,deposits,players(display_name,color,ticker)").eq("stage_id", stage.id);

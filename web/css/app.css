@@ -1981,3 +1981,9 @@ a { color: inherit; }
 .pp-time .fk { stroke: color-mix(in srgb, var(--ink-3) 45%, transparent); stroke-width: .9; } .pp-time .fk.mj { stroke: var(--ink-3); }
 .pp-time .pl { stroke-width: 1.2; } .pp-time .pl.up { stroke: #3cf0a6; } .pp-time .pl.down { stroke: #ff5a78; }
 .pp-hours-f { justify-content: space-between; }
+
+/* player pages before they open */
+.pp-soon{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 28px;margin-top:8px;border-radius:26px;background:var(--surface);box-shadow:var(--raise)}
+.pp-soon-mark{width:56px;height:56px;color:var(--brand);margin-bottom:6px}
+.pp-soon b{font-size:22px;letter-spacing:-.01em}
+.pp-soon span{color:var(--ink-2);font-size:15px;line-height:1.45;max-width:26ch}

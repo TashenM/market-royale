@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { return reply({ error: "Bad request." }, 400); }
   const symbol = String(body.symbol ?? "").toUpperCase().trim();
-  if (!/^[A-Z.\-]{1,10}$/.test(symbol)) return reply({ error: "Pick a stock first." }, 400);
+  if (body.action !== "profile" && !/^[A-Z.\-]{1,10}$/.test(symbol)) return reply({ error: "Pick a stock first." }, 400);
 
   try {
     switch (body.action) {
