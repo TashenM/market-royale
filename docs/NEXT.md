@@ -35,7 +35,7 @@ original design and its Trading DNA slider stay.) Explanations live in ⓘ helpe
   win vs loss, and bars for protected with a stop-loss, cash kept, profit locked by a stop-loss.
 - **Rhythm:** calendar of green and red days, best day, best weekday, streak.
 - **Allocation:** your sector split ("Only you see this"); on a friend's page a lock seal marked "Private".
-- **Analyst notes:** strengths and watch-outs in plain words, plus rank over the stage.
+- **Analyst notes:** strengths and watch-outs in plain words (the "Rank this stage" line was removed).
 - **ⓘ helpers** on the share price, Fundamentals, Trading DNA and Rhythm.
 - **Guide:** 5 steps (share price, against the market, Fundamentals, Trading DNA, analyst notes) on the first visit.
 

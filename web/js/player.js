@@ -105,7 +105,6 @@ function page(d, range) {
   <section class="pp-card pp-notes">
     <h2 class="pp-h">Analyst notes</h2>
     <ul class="pp-take">${d.takeaways.map((t) => `<li class="${t.kind}"><i>${t.kind === "good" ? "✓" : "!"}</i><p>${t.text}</p></li>`).join("")}</ul>
-    <div class="pp-rankline"><span>Rank this stage</span>${rankSpark(d.rank_hist, p.of)}<b>${d.rank_hist.join(" → ")}</b></div>
   </section>`;
 }
 
