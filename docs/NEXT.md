@@ -50,16 +50,15 @@ original design and its Trading DNA slider stay.) Explanations live in ⓘ helpe
   when won more than once and when, dashed outlines for ones not won yet.
 - **Rhythm colours:** a clear scale from deep red (worst days) through soft shades to bright green (best days), with
   a key.
-- **Unlocks, kept quiet:** sections open as a player trades, but nothing is shown before then: no locks, previews or
-  targets, so nobody trades just to fill a counter. Always there: share price, chart, Fundamentals, Allocation,
-  Trophies. Rhythm and Comparison after 3 trading days, Trading DNA after 5 sells, Analyst notes after 10 trades,
-  When you trade best after 15 trades (thresholds aren't shown anywhere). Your own page has one small line at the
-  bottom while anything is still hidden: "More insights appear here as more of your trading is tracked." A section
-  that opens carries a "New" tag next to its title for 24 hours, then it's simply part of the page. A friend's page
-  shows only what's open for them. Real build: the date each section opened is saved with the player on the server.
-- **Comparison only compares what both have:** a stat appears only when both players have unlocked the section it
-  comes from (win rate, payoff, protected and average hold need Trading DNA; green days needs Rhythm). Share price,
-  biggest dip and days ahead are always there.
+- **Sections that open over time, kept quiet:** some sections appear only once enough of a player's trading has been
+  tracked. Nothing hints at what's needed: no locks, previews or targets. The rules (and when counting started) are
+  kept in a private server setting, never in this repo, the app or anything it downloads. The server tells the app
+  only which sections are open and which opened in the last day; closed sections send no data. Your own page has one
+  small line at the bottom while anything is still to come: "More insights appear here as more of your trading is
+  tracked." A newly opened section carries a "New" tag next to its title for 24 hours. A friend's page shows only
+  what's open for them. The date each section opened is saved with the player on the server.
+- **Comparison only compares what both have:** a stat appears only when both players have the section it comes from
+  open; the server sends just the shared stats. Share price, biggest dip and days ahead are always there.
 - **Guide** now: share price, Fundamentals, Trading DNA, Comparison, Analyst notes; steps for sections that aren't
   open yet are skipped. Tested on your page, a friend with everything open and a friend with most sections hidden.
 - **ⓘ helpers** on the share price, Fundamentals, Trading DNA and Rhythm.

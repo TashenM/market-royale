@@ -274,8 +274,7 @@ export const demo = {
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
   async profile(ticker) {
     await wait(300);
-    // ?reveal: Analyst notes opened a moment ago, so it carries "New"
-    if (location.search.includes("reveal")) try { localStorage.setItem("mr.unlocks.TASH", JSON.stringify({ rhythm: 0, compare: 0, dna: 0, notes: Date.now() - 3600e3 })); } catch { /* */ }
+
     const all = players;
     const who = ticker ? all.find((x) => x.ticker === ticker) ?? all[0] : all[0];
     const mine = who.id === "me";
@@ -324,18 +323,20 @@ export const demo = {
         { kind: "watch", text: `Only ${Math.round(20 + rnd() * 30)}% of positions had a stop-loss.` },
       ],
       rank_hist: ranks,
-      // how far each player has got, for the unlocks (?reveal shows Analyst notes opening for the first time)
-      progress: { me: { trades: 12, sells: 8, days: 5 }, p2: { trades: 31, sells: 14, days: 5 }, p3: { trades: 18, sells: 7, days: 5 }, p4: { trades: 3, sells: 1, days: 2 } }[who.id],
+      // which sections are open, as the server would say (no rules here); ?reveal shows Analyst notes as new
+      open: { me: ["rhythm", "compare", "dna", "notes"], p2: ["rhythm", "compare", "dna", "notes", "hours"], p3: ["rhythm", "compare", "dna", "notes", "hours"], p4: [] }[who.id],
+      fresh: mine && location.search.includes("reveal") ? ["notes"] : [],
+      more: mine,
       cmp_self: { price: 106.4, win: 63, payoff: 1.1, protected: 72, green: 3, dip: -1.2, hold: 2.4 },
       rivals: mine ? [
-        { ticker: "KEEG", color: "#ff8a3d", progress: { trades: 31, sells: 14, days: 5 }, price: 108.9, win: 50, payoff: 1.9, protected: 24, green: 3, dip: -1.3, hold: 0.3, h2h: [2, 3] },
-        { ticker: "AISH", color: "#20c997", progress: { trades: 18, sells: 7, days: 5 }, price: 101.7, win: 57, payoff: 1.3, protected: 55, green: 2, dip: -2.4, hold: 6.5, h2h: [4, 1] },
-        { ticker: "LIAM", color: "#d14dd6", progress: { trades: 3, sells: 1, days: 2 }, price: 96.8, win: 33, payoff: 0.8, protected: 40, green: 1, dip: -4.1, hold: 14, h2h: [5, 0] },
+        { ticker: "KEEG", color: "#ff8a3d", rows: ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: 108.9, win: 50, payoff: 1.9, protected: 24, green: 3, dip: -1.3, hold: 0.3, h2h: [2, 3] },
+        { ticker: "AISH", color: "#20c997", rows: ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: 101.7, win: 57, payoff: 1.3, protected: 55, green: 2, dip: -2.4, hold: 6.5, h2h: [4, 1] },
+        { ticker: "LIAM", color: "#d14dd6", rows: ["price", "dip"], price: 96.8, win: 33, payoff: 0.8, protected: 40, green: 1, dip: -4.1, hold: 14, h2h: [5, 0] },
       ] : null,
-      vs_you: mine ? null : { ticker: who.ticker, color: who.color, price: vals.at(-1), win: Math.round((wins.length / Math.max(1, sells.length)) * 100), payoff: 1.9, protected: 24, green: days.filter((q) => q.v > 0).length, dip: -1.3, hold: 0.3,
+      vs_you: mine ? null : { ticker: who.ticker, color: who.color, rows: who.id === "p4" ? ["price", "dip"] : ["price", "win", "payoff", "protected", "green", "dip", "hold"], price: vals.at(-1), win: Math.round((wins.length / Math.max(1, sells.length)) * 100), payoff: 1.9, protected: 24, green: days.filter((q) => q.v > 0).length, dip: -1.3, hold: 0.3,
         h2h: { p2: [3, 2], p3: [1, 4], p4: [0, 5] }[who.id] ?? [2, 3] },
       you_color: me.color,
-      self_progress: { trades: 12, sells: 8, days: 5 },
+
       hours: (() => {
         // each sell at its minute after the open (9:30 New York = 16:30 here): busy at the open, a few in the afternoon
         const n = mine ? 12 : 26, trades = [];

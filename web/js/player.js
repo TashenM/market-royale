@@ -26,7 +26,7 @@ export async function playerPage(root, { ticker, mine } = {}) {
   host.style.setProperty("--pc", p.color);
   let range = "stage";
   let rival = d.rivals?.[0]?.ticker ?? null;   // who your own page compares you with
-  const draw = () => { host.innerHTML = page(d, range, rival); wire(); remember(d); };
+  const draw = () => { host.innerHTML = page(d, range, rival); wire(); };
   const wire = () => {
     host.querySelectorAll("[data-range]").forEach((b) => b.onclick = () => { range = b.dataset.range; navigator.vibrate?.(4); draw(); });
     host.querySelectorAll("[data-ppinfo]").forEach((b) => b.onclick = () => explain(b.dataset.ppinfo, p));
@@ -38,32 +38,13 @@ export async function playerPage(root, { ticker, mine } = {}) {
 }
 
 /* ---------- the page ---------- */
-/* ---------- unlocks: sections open up as a player trades more ---------- */
-export const UNLOCKS = {
-  rhythm: { days: 3, title: "Rhythm" },
-  compare: { days: 3, title: "Comparison" },
-  dna: { sells: 5, title: "Trading DNA" },
-  notes: { trades: 10, title: "Analyst notes" },
-  hours: { trades: 15, title: "When you trade best" },
-};
-const need = (k) => { const u = UNLOCKS[k]; return u.days ? ["days", u.days, "trading days"] : u.sells ? ["sells", u.sells, "sells"] : ["trades", u.trades, "trades"]; };
-const isOpen = (k, d) => { const [f, n] = need(k); return (d.progress?.[f] ?? 0) >= n; };
-// when each section opened for this player (the real build keeps this with the player on the server)
-const openKey = (d) => `mr.unlocks.${d.player.ticker}`;
-const openedAt = (d) => { try { return JSON.parse(localStorage.getItem(openKey(d)) || "null"); } catch { return null; } };
-function remember(d) {
-  if (!d.player.me) return;
-  // the very first visit records what's already open as old news; after that each newly opened section gets today's date
-  const was = openedAt(d), now = Date.now(), map = { ...(was ?? {}) };
-  for (const k of Object.keys(UNLOCKS)) if (isOpen(k, d) && map[k] == null) map[k] = was ? now : 0;
-  try { localStorage.setItem(openKey(d), JSON.stringify(map)); } catch { /* private mode */ }
-}
-const isNew = (k, d) => { const t = (openedAt(d) ?? {})[k]; return d.player.me && t != null && t > 0 && Date.now() - t < 864e5; };
+/* ---------- sections that open over time ----------
+   The rules for when each section opens are kept on the server and never sent here: the server only says which
+   sections are open for this player (d.open) and which opened in the last day (d.fresh). Closed sections send no data. */
 const NEW = `<em class="pp-newtag">New</em>`;
-// a section that isn't open yet simply isn't there; a newly opened one carries "New" for a day
 function gate(k, d, html) {
-  if (!isOpen(k, d)) return "";
-  if (!isNew(k, d)) return html;
+  if (!(d.open ?? []).includes(k)) return "";
+  if (!(d.fresh ?? []).includes(k)) return html;
   return html.replace('class="pp-card', 'class="pp-card pp-new').replace(/(<h2 class="pp-h">[^<]*)/, `$1${NEW}`);
 }
 
@@ -143,7 +124,7 @@ function page(d, range, rival) {
     <h2 class="pp-h">Analyst notes</h2>
     <ul class="pp-take">${d.takeaways.map((t) => `<li class="${t.kind}"><i>${t.kind === "good" ? "✓" : "!"}</i><p>${t.text}</p></li>`).join("")}</ul>
   </section>`)}
-  ${mine && Object.keys(UNLOCKS).some((k) => !isOpen(k, d)) ? `<p class="pp-more">More insights appear here as more of your trading is tracked.</p>` : ""}`;
+  ${mine && d.more ? `<p class="pp-more">More insights appear here as more of your trading is tracked.</p>` : ""}`;
 }
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
@@ -189,7 +170,7 @@ function calendar(days) {
 }
 
 /* ---------- Comparison: you and another player, side by side ---------- */
-const has = (k, prog) => { const [f, n] = need(k); return (prog?.[f] ?? 0) >= n; };
+
 function compareCard(d, rivalTicker) {
   const p = d.player, mine = p.me;
   // on your page you pick a rival; on a friend's page it's always them against you
@@ -200,13 +181,13 @@ function compareCard(d, rivalTicker) {
   const R = mine ? { ticker: r.ticker, color: r.color } : { ticker: p.ticker, color: p.color };
   const left = d.cmp_self, right = r;
   const h2h = mine ? r.h2h : [r.h2h[1], r.h2h[0]];
-  const both = (k) => !k || (has(k, mine ? d.progress : d.self_progress) && has(k, mine ? r.progress : d.progress));
+  const shared = r.rows ?? [];   // from the server: only stats both players have open
+  const key = { "Share price": "price", "Win rate": "win", "Payoff": "payoff", "Protected": "protected", "Green days": "green", "Biggest dip": "dip", "Avg hold": "hold" };
   const rows = [
     ["Share price", (x) => x.price.toFixed(2), "hi", null], ["Win rate", (x) => `${x.win}%`, "hi", "dna"], ["Payoff", (x) => `${x.payoff.toFixed(1)}×`, "hi", "dna"],
     ["Protected", (x) => `${x.protected}%`, "hi", "dna"], ["Green days", (x) => String(x.green), "hi", "rhythm"], ["Biggest dip", (x) => `${x.dip.toFixed(1)}%`, "hi", null],
     ["Avg hold", (x) => x.hold < 1 ? `${Math.max(1, Math.round(x.hold * 6.5))}h` : `${x.hold.toFixed(1)}d`, "", "dna"],
-  ].filter((row) => both(row[3]));
-  const key = { "Share price": "price", "Win rate": "win", "Payoff": "payoff", "Protected": "protected", "Green days": "green", "Biggest dip": "dip", "Avg hold": "hold" };
+  ].filter((row) => shared.includes(key[row[0]]));
   const score = [0, 0];
   const body = rows.map(([label, f, rule]) => {
     const va = left[key[label]], vb = right[key[label]];
