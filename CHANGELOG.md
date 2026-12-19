@@ -3,6 +3,11 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.4.1 (19 December 2026)
+
+- Fixed: player pages showed "Couldn't load this player" for everyone.
+- Player pages show "Coming soon" until they open on Monday 21 December.
+
 ## 1.4.0 (19 December 2026): your own stock
 
 **Your stock: a page for every player**

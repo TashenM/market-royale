@@ -20,6 +20,10 @@ export async function playerPage(root, { ticker, mine } = {}) {
   try { d = await db.profile(mine ? null : ticker); }
   catch { root.querySelector(".pp").innerHTML = `<div class="empty"><b>Couldn't load this player</b>Try again in a moment.</div>`; return; }
   if (!root.isConnected) return;
+  if (d.soon) {
+    root.querySelector(".pp").innerHTML = `<div class="pp-soon"><svg class="pp-soon-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 36 L18 24 L26 30 L42 12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="42" cy="12" r="3.5" fill="currentColor"/></svg><b>Coming soon</b><span>Every player gets their own stock page here. Check back shortly.</span></div>`;
+    return;
+  }
   const p = d.player;
   root.querySelector(".bar h1").textContent = p.me ? "Your stock" : p.name;
   const host = root.querySelector(".pp");

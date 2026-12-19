@@ -273,6 +273,7 @@ export const demo = {
   },
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
   async profile(ticker) {
+    if (new URLSearchParams(location.search).has("soon")) return { soon: true };
     await wait(300);
 
     const all = players;
