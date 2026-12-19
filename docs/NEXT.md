@@ -21,29 +21,34 @@ Checked on MU (19 Dec): volume, trend, past year, bumpiness, earnings, analysts 
 add up (Friday 52.9M shares vs a usual 33.5M, 1.58× "Busy", the day after record results). Finnhub's free plan
 returns analyst ratings and key numbers.
 
-## Your stock: a page for each player (19 Dec, mockup on `next`)
+## Your stock: a page for each player (19 Dec, mockup v2 on `next`)
 
-Each player is treated like their own stock. Their share price starts at **100.00** every stage and moves with
-their returns (106.40 = up 6.40% on everything put in). Its own look, in the player's colour, not the Insights style.
-- **Where:** your own page from a new "TASH · Your stock: stats and trading style" link on the dashboard (`#/me`), and
-  any player's page by tapping their row on the Ladder (`#/player/KEEG`), including your own row. Tapping the
-  earnings number on a row still opens the quick breakdown.
-- **Hero:** ticker, rank, price with today's move, a one-line explanation of the 100 start, a Week / Stage chart with
-  the S&P 500 (and your line on a friend's page), each sell marked green (sold up) or red (sold down), and
-  "Beating the market by 4.20 points this stage".
-- **The numbers:** worth, stage high / low, trades (this week), swings vs market, biggest dip from its high,
-  top-ups ("the game's dividends").
-- **Trading DNA:** Day trader / Swing trader / Investor from the average holding time on a three-zone scale; win
-  rate ring; average win vs average loss; how often positions were protected with a stop-loss, cash kept, stop-losses
-  that sold in profit.
-- **Rhythm:** a calendar of green and red days (weekend squares count for coins), best day, best weekday, streak.
-- **Where your money goes:** sector split. Only on your own page.
-- **What your trading says:** 3 or 4 plain-English strengths and watch-outs, plus rank over the stage.
-- **Privacy:** a friend's page never names what they hold (no stock names, no sector split, takeaways stay general).
+Each player is treated like their own stock: a share price that starts at **100.00** every stage and moves with
+their returns. Its own premium look in the player's colour (not the Insights style); explanations live in ⓘ
+helpers so the page stays clean.
+- **Where:** your page from "TASH · Your stock" on the dashboard (`#/me`); any player's page by tapping their row on
+  the Ladder (`#/player/KEEG`), your own row included. Tapping the earnings number still opens the quick breakdown.
+- **Hero:** ticker chip, rank (gold when 1st), share price with today's move, an outlined ticker watermark, Week /
+  Stage chart against the S&P 500 (your line too on a friend's page), sells marked green or red, "vs S&P 500 +4.20 pts".
+- **Fundamentals:** worth, stage range, trades (this week), beta, max drawdown, top-ups, in a hairline grid.
+- **Trading DNA:** an archetype title ("Steady Swing Trader": style from holding time, word from the strongest
+  trait), a double helix of the last sells (each rung a sell, green up / red down, stronger for bigger), a six-trait
+  hexagon (Patience, Accuracy, Payoff, Discipline, Activity, Steadiness; on a friend's page your shape is drawn over
+  theirs), and win rate, payoff and average hold.
+- **Rhythm:** calendar of green and red days, best day, best weekday, streak.
+- **Allocation:** your sector split ("Visible only to you"); on a friend's page a lock seal marked "Private".
+- **Analyst notes:** strengths and watch-outs in plain words, plus rank over the stage.
+- **ⓘ helpers** on the price, Fundamentals, Trading DNA and Rhythm explain every term.
+- **Guide:** 5 steps (share price, against the market, Fundamentals, Trading DNA, analyst notes) on the first visit.
 
-To make it real (server, one cached request per player page, nothing added to the every-minute job):
-- Price line from the existing earnings snapshots (value ÷ money put in × 100); S&P 500 from SPY bars over the same
-  times; sells from filled orders; trading DNA from fills (holding time by matching buys and sells per stock).
-- Rhythm from daily snapshots; rank history from each day's standings; sectors from each stock's industry.
-- Takeaways from simple rules (winners held longer than losers, losses without a stop-loss, one stock making most of
-  the profit, days beating the market), worded for your page or a friend's.
+Guide fixes found while testing (apply everywhere): the guide could start twice and stack two overlays (a screen
+starting its own tour while the router did too): now only one at a time. Swipes on the guide's bubble could still
+scroll the page: now blocked. The wait for the guide's own scroll to finish is stricter. Tested on your page and a
+friend's: every highlight lines up with its section (8px padding), the page doesn't scroll by finger or wheel, taps
+on the page do nothing until the guide ends, and scrolling works again afterwards.
+
+To make it real (server, one cached request per page, nothing added to the every-minute job):
+- Price line from the earnings snapshots (value ÷ money put in × 100); S&P 500 from SPY bars over the same times;
+  sells from filled orders; DNA from fills (holding time by matching buys and sells per stock).
+- Rhythm from daily snapshots; rank history from each day's standings; allocation from each stock's industry.
+- Analyst notes from simple rules, worded for your page or a friend's; a friend's page never names their stocks.

@@ -322,6 +322,9 @@ export const demo = {
         { kind: "watch", text: `Only ${Math.round(20 + rnd() * 30)}% of positions had a stop-loss.` },
       ],
       rank_hist: ranks,
+      // on a friend's page, your own traits are drawn over theirs
+      you_dna: mine ? null : { avg_hold_days: 2.4, wins: 5, sells: 8, avg_win: 8.35, avg_loss: 7.92, protected_pct: 72, cash_pct: 18, locks: 3 },
+      you_numbers: mine ? null : { trades_week: 6, drawdown: -1.2 },
     };
   },
   async insights(symbol) {

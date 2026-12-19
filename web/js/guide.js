@@ -59,6 +59,13 @@ const TOURS = {
     { sel: ".screen .chart", title: "Price chart", text: "How the price has moved. Choose a time range below it." },
     { sel: '[data-act="buy"]', title: "Buy", text: "Tap Buy to choose how much to spend." },
   ],
+  player: () => [
+    { sel: ".pp-price", title: "Share price", text: "Every player starts each stage at 100. It moves with their returns." },
+    { sel: ".pp-chart", title: "Against the market", text: "The line against the S&P 500. Dots mark sells: green sold up, red sold down." },
+    { sel: ".pp-fund", title: "Fundamentals", text: "The key figures. Tap ⓘ on any section to see what each one means." },
+    { sel: ".pp-dna", title: "Trading DNA", text: "A trading style worked out from real trades: each rung of the helix is a sell, and the shape shows six traits." },
+    { sel: ".pp-take", title: "Analyst notes", text: "Strengths and things to watch, in plain words.", done: "Done" },
+  ],
   insights: () => [
     { sel: ".insights .ins", title: "Insights", text: "Volume, trend and the past year at a glance, each with a line on what it means. Scroll down for earnings, analysts and news.", done: "Got it" },
   ],
@@ -106,7 +113,7 @@ export async function runGuide(key) {
   if (NEEDS[key] && !document.querySelector(NEEDS[key])) return;
   await tour(key);
 }
-const NEEDS = { home: ".weekstrip", ladder: ".race-chart" };
+const NEEDS = { home: ".weekstrip", ladder: ".race-chart", player: ".pp-hero" };
 /** Tours inside sheets: the trade deck and its protect panel. */
 export async function runSheetGuide(key) {
   if (busy) return;
@@ -116,6 +123,8 @@ export async function runSheetGuide(key) {
 }
 
 async function tour(key) {
+  // two callers can arrive together (a screen starting its own tour and the router): only one guide at a time
+  if (busy || document.querySelector(".gd")) return;
   const steps = TOURS[key]().filter((s) => !s.sel || document.querySelector(s.sel));
   if (!steps.length) return;
   busy = true;
@@ -208,7 +217,7 @@ function coach(steps) {
 
     // while the guide is open the page behind it can't be scrolled by hand, so highlights stay where they belong
     const inBubble = (e) => bub.contains(e.target);
-    const stopTouch = (e) => { if (!inBubble(e)) e.preventDefault(); };
+    const stopTouch = (e) => { e.preventDefault(); };   // swipes on the bubble itself mustn't scroll the page either (taps still work)
     const stopKeys = (e) => { if ([" ", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key) && !inBubble(e)) e.preventDefault(); };
     window.addEventListener("touchmove", stopTouch, { passive: false });
     window.addEventListener("wheel", stopTouch, { passive: false });
@@ -233,11 +242,13 @@ function coach(steps) {
       if (target) {
         target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         // wait until the scroll has settled, so the highlight is measured where the target ends up
-        let last = null;
-        for (let k = 0; k < 40; k++) {
+        // (smooth scrolling can start a beat late, so it must be still for a few checks in a row)
+        let last = null, still = 0;
+        for (let k = 0; k < 60; k++) {
           await new Promise((r) => setTimeout(r, 40));
           const t = target.getBoundingClientRect().top;
-          if (last != null && Math.abs(t - last) < 0.5 && k > 3) break;
+          still = last != null && Math.abs(t - last) < 0.5 ? still + 1 : 0;
+          if (still >= 4 && k >= 6) break;
           last = t;
         }
       }

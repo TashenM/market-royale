@@ -40,7 +40,7 @@ async function render() {
     window.scrollTo(0, 0);
     try {
       await view(root.querySelector("main"), params ? params(m) : {});
-      runGuide(hash.startsWith("#/stock/") ? "stock" : hash.startsWith("#/positions") ? "positions" : tab);
+      runGuide(hash.startsWith("#/stock/") ? "stock" : hash.startsWith("#/positions") ? "positions" : hash.startsWith("#/me") || hash.startsWith("#/player/") ? "player" : tab);
     }
     catch (e) {
       console.error(e);
