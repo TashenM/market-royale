@@ -237,6 +237,7 @@ export async function home(root, opts = {}) {
         <div><span>Cash</span><b data-cash>${money(a.cash)}</b>${topup ? `<em class="hint">+${money(topup.amount).replace(".00", "")} ${new Date(topup.at).toLocaleDateString([], { weekday: "short" })}</em>` : ""}</div>
         <div><span data-ranklabel>Rank</span><b data-rank>–</b><em class="hint" data-gap></em></div>
       </div>
+      <a class="mystock" href="#/me" style="--pc:${esc(h.me?.color ?? "#5b5bff")}"><span class="pp-tick sm">${esc(h.me?.ticker ?? "YOU")}</span><span>Your stock: stats and trading style</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
       <div class="pl-split" aria-label="Where your stage earnings come from">
         <div><span>Realized</span><b class="${tone(realized)}" data-real>${signed(realized)}</b><small>From stocks you've sold</small></div>
         <div><span>Unrealized</span><b class="${tone(unrealized)}" data-unreal>${signed(unrealized)}</b><small>On stocks you still hold</small></div>

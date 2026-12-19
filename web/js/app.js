@@ -3,6 +3,7 @@ import { db } from "./data.js";
 import { CONFIG } from "./config.js";
 import { icon, theme, startLogos, toast } from "./ui.js";
 import { state, signIn, home, trade, stock, activity, positions } from "./views.js";
+import { playerPage } from "./player.js";
 import { ladderScreen } from "./exchange.js";
 import { runGuide } from "./guide.js";
 import { esc } from "./fmt.js";
@@ -17,6 +18,8 @@ const routes = [
   [/^#\/stock\/([A-Za-z.\-]+)$/, (el, p) => stock(el, p), "trade", (m) => ({ symbol: m[1] })],
   [/^#\/activity$/, activity, "activity"],
   [/^#\/positions(?:\/([A-Za-z.\-]+))?$/, (el, p) => positions(el, p), "home", (m) => ({ symbol: m[1] })],
+  [/^#\/me$/, (el) => playerPage(el, { mine: true }), "home"],
+  [/^#\/player\/([A-Za-z]+)$/, (el, p) => playerPage(el, p), "ladder", (m) => ({ ticker: m[1].toUpperCase() })],
 ];
 
 function tabs(current) {
