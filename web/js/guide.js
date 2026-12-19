@@ -60,10 +60,11 @@ const TOURS = {
     { sel: '[data-act="buy"]', title: "Buy", text: "Tap Buy to choose how much to spend." },
   ],
   player: () => [
-    { sel: ".pp-price", title: "Share price", text: "Every player starts each stage at 100. It moves with their returns." },
-    { sel: ".pp-chart", title: "Against the market", text: "The line against the S&P 500. Dots mark sells: green sold up, red sold down." },
+    { sel: ".pp-price", title: "Share price", text: "Every player starts each stage at 100, and it moves with their returns. The chart shows it against the S&P 500." },
     { sel: ".pp-fund", title: "Fundamentals", text: "The key figures. Tap ⓘ on any section to see what each one means." },
     { sel: ".pp-dna", title: "Trading DNA", text: "A trading style worked out from real trades: how long positions are held, how often sells come out ahead, and how carefully risk is handled." },
+    { sel: ".pp-cmp", title: "Comparison", text: "Side by side with another player, and how many days each finished ahead." },
+    { sel: ".pp-locked", title: "Unlock more", text: "More sections open up as you trade. Each one shows how close it is." },
     { sel: ".pp-notes", title: "Analyst notes", text: "Strengths and things to watch, in plain words.", done: "Done" },
   ],
   insights: () => [

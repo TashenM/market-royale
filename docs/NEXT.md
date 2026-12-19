@@ -36,6 +36,26 @@ original design and its Trading DNA slider stay.) Explanations live in ⓘ helpe
 - **Rhythm:** calendar of green and red days, best day, best weekday, streak.
 - **Allocation:** your sector split ("Only you see this"); on a friend's page a lock seal marked "Private".
 - **Analyst notes:** strengths and watch-outs in plain words (the "Rank this stage" line was removed).
+- **Comparison:** you side by side with another player: "2 – 3 days ahead" (days each finished ahead this stage),
+  then share price, win rate, payoff, protected, green days, biggest dip and average hold, each with a bar leaning to
+  whoever is ahead and the better figure marked, and "KEEG leads 3 to 2 on the stats". On your page you pick the rival
+  (KEEG / AISH / LIAM); on a friend's page it's them against you. No holdings involved.
+- **When you trade best:** trades by half hour of the US trading day, in your time (16:30 to 23:00), bar height for
+  how many, colour for how they turned out; the best half hour marked, with its average result and the count of coin
+  trades outside stock hours.
+- **Trophies:** a small shelf with three cups (Day trader gold, Swing trader silver, Stage podium bronze), a count
+  when won more than once and when, dashed outlines for ones not won yet.
+- **Rhythm colours:** a clear scale from deep red (worst days) through soft shades to bright green (best days), with
+  a key.
+- **Unlocks:** sections open as a player trades. Always open: share price, chart, Fundamentals, Allocation, Trophies.
+  Rhythm and Comparison after 3 trading days, Trading DNA after 5 sells, Analyst notes after 10 trades, When you trade
+  best after 15 trades. Locked sections show a blurred preview, a lock and progress ("12 of 15 trades"); a friend's
+  page shows their progress. The first time a section opens on your page it reveals with a shimmer and an "Unlocked"
+  badge (once). Unlocks count across the whole season. Real build: progress from orders and snapshots, the unlocks
+  already seen saved with the player (like the guide), not just on the phone.
+- **Guide** now: share price, Fundamentals, Trading DNA, Comparison, "Unlock more" (when something is locked),
+  Analyst notes; steps for locked sections are skipped. Tested on your page, a friend with everything open and a
+  friend with most sections locked.
 - **ⓘ helpers** on the share price, Fundamentals, Trading DNA and Rhythm.
 - **Guide:** 5 steps (share price, against the market, Fundamentals, Trading DNA, analyst notes) on the first visit.
 

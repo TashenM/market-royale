@@ -25,10 +25,12 @@ export async function playerPage(root, { ticker, mine } = {}) {
   const host = root.querySelector(".pp");
   host.style.setProperty("--pc", p.color);
   let range = "stage";
-  const draw = () => { host.innerHTML = page(d, range); wire(); };
+  let rival = d.rivals?.[0]?.ticker ?? null;   // who your own page compares you with
+  const draw = () => { host.innerHTML = page(d, range, rival); wire(); remember(d); };
   const wire = () => {
     host.querySelectorAll("[data-range]").forEach((b) => b.onclick = () => { range = b.dataset.range; navigator.vibrate?.(4); draw(); });
     host.querySelectorAll("[data-ppinfo]").forEach((b) => b.onclick = () => explain(b.dataset.ppinfo, p));
+    host.querySelectorAll("[data-rival]").forEach((b) => b.onclick = () => { rival = b.dataset.rival; navigator.vibrate?.(4); const c = host.querySelector(".pp-cmp"); c.outerHTML = compareCard(d, rival); wire(); });
     host.querySelector("[data-pp-chart]") && chart(host.querySelector("[data-pp-chart]"), d, range);
   };
   draw();
@@ -36,7 +38,41 @@ export async function playerPage(root, { ticker, mine } = {}) {
 }
 
 /* ---------- the page ---------- */
-function page(d, range) {
+/* ---------- unlocks: sections open up as a player trades more ---------- */
+export const UNLOCKS = {
+  rhythm: { days: 3, title: "Rhythm" },
+  compare: { days: 3, title: "Comparison" },
+  dna: { sells: 5, title: "Trading DNA" },
+  notes: { trades: 10, title: "Analyst notes" },
+  hours: { trades: 15, title: "When you trade best" },
+};
+const need = (k) => { const u = UNLOCKS[k]; return u.days ? ["days", u.days, "trading days"] : u.sells ? ["sells", u.sells, "sells"] : ["trades", u.trades, "trades"]; };
+const isOpen = (k, d) => { const [f, n] = need(k); return (d.progress?.[f] ?? 0) >= n; };
+// sections seen unlocked before, so a newly unlocked one gets its reveal only once
+const seenKey = (d) => `mr.unlocked.${d.player.ticker}`;
+// the very first visit has nothing to compare with, so nothing "reveals" then; after that, only newly opened sections do
+const seenOpen = (d) => { try { const v = localStorage.getItem(seenKey(d)); return v == null ? Object.keys(UNLOCKS) : JSON.parse(v); } catch { return Object.keys(UNLOCKS); } };
+function remember(d) {
+  if (!d.player.me) return;
+  try { localStorage.setItem(seenKey(d), JSON.stringify(Object.keys(UNLOCKS).filter((k) => isOpen(k, d)))); } catch { /* private mode */ }
+}
+const LOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>`;
+function gate(k, d, html) {
+  const p = d.player;
+  if (isOpen(k, d)) return seenOpen(d).includes(k) || !p.me ? html : html.replace('class="pp-card', 'class="pp-card pp-new');
+  const [f, n, word] = need(k), have = Math.min(n, d.progress?.[f] ?? 0);
+  return `<section class="pp-card pp-locked" data-lock="${k}">
+    <div class="pp-ghost" aria-hidden="true"><i></i><i></i><i></i><i class="w"></i></div>
+    <div class="pp-lockin">
+      <span class="pp-lockicon">${LOCK}</span>
+      <b>${p.me ? UNLOCKS[k].title : UNLOCKS[k].title.replace("you trade", "they trade")}</b>
+      <div class="pp-lockbar"><i style="width:${(have / n) * 100}%"></i></div>
+      <em>${p.me ? "" : `${esc(p.ticker)}: `}${have} of ${n} ${word}</em>
+    </div>
+  </section>`;
+}
+
+function page(d, range, rival) {
   const p = d.player, x = d.index, chg = x.now - x.prev_close;
   const mine = p.me, beat = x.now - d.spx_now;
   return `
@@ -67,7 +103,7 @@ function page(d, range) {
     </div>
   </section>
 
-  <section class="pp-card pp-dna">
+  ${gate("dna", d, `<section class="pp-card pp-dna">
     <h2 class="pp-h">Trading DNA${info("dna", "How Trading DNA is worked out")}</h2>
     ${style(d.dna)}
     <div class="pp-dna-row">
@@ -83,13 +119,19 @@ function page(d, range) {
       ${trait("Cash kept", `${Math.round(d.dna.cash_pct)}%`, d.dna.cash_pct / 100)}
       ${trait("Profit locked by a stop-loss", String(d.dna.locks), Math.min(1, d.dna.locks / 5))}
     </div>
-  </section>
+  </section>`)}
 
-  <section class="pp-card">
+  ${gate("compare", d, compareCard(d, rival))}
+
+  ${gate("hours", d, hoursCard(d))}
+
+  ${gate("rhythm", d, `<section class="pp-card pp-rhythm">
     <h2 class="pp-h">Rhythm<span>${d.days.filter((x) => x.v > 0).length} of ${d.days.filter((x) => x.v != null).length} days green</span>${info("rhythm", "About the calendar")}</h2>
     ${calendar(d.days)}
     <div class="pp-best"><span>Best day <b class="up">${signed(Math.max(...d.days.map((x) => x.v ?? -1e9)))}</b></span><span>Best weekday <b>${esc(d.best_weekday)}</b></span><span>Streak <b>${d.streak} green</b></span></div>
-  </section>
+  </section>`)}
+
+  ${trophies(d)}
 
   <section class="pp-card">
     ${mine && d.sectors?.length ? `<h2 class="pp-h">Allocation<span>Only you see this</span></h2>
@@ -102,10 +144,10 @@ function page(d, range) {
       <b>Private</b></div>`}
   </section>
 
-  <section class="pp-card pp-notes">
+  ${gate("notes", d, `<section class="pp-card pp-notes">
     <h2 class="pp-h">Analyst notes</h2>
     <ul class="pp-take">${d.takeaways.map((t) => `<li class="${t.kind}"><i>${t.kind === "good" ? "✓" : "!"}</i><p>${t.text}</p></li>`).join("")}</ul>
-  </section>`;
+  </section>`)}`;
 }
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
@@ -143,10 +185,97 @@ function calendar(days) {
     <div class="pp-cal-days">${["M", "T", "W", "T", "F", "S", "S"].map((l) => `<span>${l}</span>`).join("")}</div>
     ${weeks.map((w, wi) => `<div class="pp-cal-w"><span class="pp-cal-wk">W${wi + 1}</span>${w.map((x) => {
       if (x.v == null) return `<i class="none" title="${x.d}"></i>`;
-      const a = 0.18 + 0.82 * Math.min(1, Math.abs(x.v) / max);
-      return `<i class="${x.v > 0 ? "up" : x.v < 0 ? "down" : "flat"}" style="--a:${a.toFixed(2)}" title="${x.d}: ${signed(x.v)}"></i>`;
+      const lvl = Math.max(1, Math.ceil(Math.min(1, Math.abs(x.v) / max) * 4));   // 1 small … 4 the biggest days
+      return `<i class="${x.v > 0 ? `g${lvl}` : x.v < 0 ? `r${lvl}` : "flat"}" title="${x.d}: ${signed(x.v)}"></i>`;
     }).join("")}</div>`).join("")}
+    <div class="pp-cal-key"><span>Big loss</span><i class="r4"></i><i class="r2"></i><i class="flat"></i><i class="g2"></i><i class="g4"></i><span>Big gain</span></div>
   </div>`;
+}
+
+/* ---------- Comparison: you and another player, side by side ---------- */
+function compareCard(d, rivalTicker) {
+  const p = d.player, mine = p.me;
+  // on your page you pick a rival; on a friend's page it's always them against you
+  const r = mine ? (d.rivals ?? []).find((x) => x.ticker === rivalTicker) ?? d.rivals?.[0] : d.vs_you;
+  if (!r) return `<section class="pp-card pp-cmp"><h2 class="pp-h">Comparison</h2></section>`;
+  // you are always on the left
+  const L = mine ? { ticker: p.ticker, color: p.color } : { ticker: d.you?.ticker ?? "YOU", color: d.you_color };
+  const R = mine ? { ticker: r.ticker, color: r.color } : { ticker: p.ticker, color: p.color };
+  const left = d.cmp_self, right = r;
+  const h2h = mine ? r.h2h : [r.h2h[1], r.h2h[0]];
+  const rows = [
+    ["Share price", (x) => x.price.toFixed(2), "hi"], ["Win rate", (x) => `${x.win}%`, "hi"], ["Payoff", (x) => `${x.payoff.toFixed(1)}×`, "hi"],
+    ["Protected", (x) => `${x.protected}%`, "hi"], ["Green days", (x) => String(x.green), "hi"], ["Biggest dip", (x) => `${x.dip.toFixed(1)}%`, "hi"],
+    ["Avg hold", (x) => x.hold < 1 ? `${Math.max(1, Math.round(x.hold * 6.5))}h` : `${x.hold.toFixed(1)}d`, ""],
+  ];
+  const key = { "Share price": "price", "Win rate": "win", "Payoff": "payoff", "Protected": "protected", "Green days": "green", "Biggest dip": "dip", "Avg hold": "hold" };
+  const score = [0, 0];
+  const body = rows.map(([label, f, rule]) => {
+    const va = left[key[label]], vb = right[key[label]];
+    const w = rule && va !== vb ? (va > vb ? 0 : 1) : -1;
+    if (w >= 0) score[w]++;
+    const share = rule ? Math.abs(va) / ((Math.abs(va) + Math.abs(vb)) || 1) : 0.5;
+    // dips are negative, so the higher number is already the smaller (better) dip; the bar still leans to it
+    const sa = label === "Biggest dip" ? 1 - share : share, win = w;
+    return `<div class="pp-cmp-row">
+      <b class="${win === 0 ? "won" : ""}">${f(left)}</b>
+      <div class="pp-cmp-mid"><span>${label}</span><div class="pp-cmp-bar"><i style="width:${(sa * 100).toFixed(1)}%"></i></div></div>
+      <b class="${win === 1 ? "won" : ""}">${f(right)}</b></div>`;
+  }).join("");
+  return `<section class="pp-card pp-cmp" style="--ca:${esc(L.color)};--cb:${esc(R.color)}">
+    <h2 class="pp-h">Comparison${info("cmp", "How the comparison works")}</h2>
+    ${mine && d.rivals.length > 1 ? `<div class="pp-cmp-pick" role="group">${d.rivals.map((x) => `<button data-rival="${esc(x.ticker)}" aria-pressed="${x.ticker === r.ticker}" style="--c:${esc(x.color)}">${esc(x.ticker)}</button>`).join("")}</div>` : ""}
+    <div class="pp-cmp-head">
+      <span class="pp-tick" style="--pc:${esc(L.color)}">${esc(L.ticker)}</span>
+      <div class="pp-cmp-score"><b>${h2h[0]}</b><i>–</i><b>${h2h[1]}</b><span>days ahead</span></div>
+      <span class="pp-tick" style="--pc:${esc(R.color)}">${esc(R.ticker)}</span>
+    </div>
+    <div class="pp-cmp-rows">${body}</div>
+    <p class="pp-cmp-sum">${score[0] === score[1] ? "Level on the stats" : `${score[0] > score[1] ? esc(L.ticker) : esc(R.ticker)} leads ${Math.max(...score)} to ${Math.min(...score)} on the stats`}</p>
+  </section>`;
+}
+
+/* ---------- When you trade best: trades by time of day, coloured by how they turned out ---------- */
+function hoursCard(d) {
+  const h = d.hours; if (!h) return "";
+  const maxN = Math.max(...h.bins.map((b) => b.n), 1), maxA = Math.max(...h.bins.map((b) => Math.abs(b.avg)), 1);
+  const best = h.bins.reduce((m, b, i) => (b.n >= 2 && b.avg > (h.bins[m]?.avg ?? -1e9) ? i : m), 0);
+  const W = 320, H = 92, bw = W / h.bins.length;
+  const bars = h.bins.map((b, i) => {
+    const bh = b.n ? 10 + (b.n / maxN) * (H - 30) : 3, lvl = Math.max(1, Math.ceil(Math.min(1, Math.abs(b.avg) / maxA) * 4));
+    return `<rect x="${(i * bw + 2).toFixed(1)}" y="${(H - 14 - bh).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="${!b.n ? "none" : b.avg >= 0 ? `g${lvl}` : `r${lvl}`}${i === best ? " best" : ""}"/>`;
+  }).join("");
+  const bx = best * bw + bw / 2;
+  return `<section class="pp-card pp-hours">
+    <h2 class="pp-h">When ${d.player.me ? "you trade" : "they trade"} best${info("hours", "About this chart")}</h2>
+    <svg class="pp-hours-c" viewBox="0 0 ${W} ${H}" aria-label="Trades by time of day">
+      ${bars}<text x="${bx}" y="10" text-anchor="middle" class="bl">Best</text>
+      ${h.ticks.map(([i, t]) => `<text x="${(i * bw).toFixed(1)}" y="${H - 1}" text-anchor="${i === 0 ? "start" : i >= h.bins.length ? "end" : "middle"}" class="tk">${t}</text>`).join("")}
+    </svg>
+    <div class="pp-hours-f">
+      <div><span>Best time</span><b>${esc(h.bins[best].label)}</b></div>
+      <div><span>Average there</span><b class="up">${signed(h.bins[best].avg)}</b></div>
+      ${h.other ? `<div><span>Outside stock hours</span><b>${h.other.n} coin trade${h.other.n === 1 ? "" : "s"}</b></div>` : ""}
+    </div>
+  </section>`;
+}
+
+/* ---------- the trophy shelf ---------- */
+const CUP = (c) => `<svg viewBox="0 0 40 44" aria-hidden="true"><path d="M11 6h18v9a9 9 0 0 1-18 0z" class="cup ${c}"/><path d="M11 9H6a5 5 0 0 0 5 7M29 9h5a5 5 0 0 1-5 7" class="arm ${c}"/><path d="M17 24h6v6h-6z" class="stem ${c}"/><rect x="12" y="30" width="16" height="5" rx="2" class="base ${c}"/><path d="M15 9.5v4" class="shine"/></svg>`;
+function trophies(d) {
+  const t = d.trophies ?? [];
+  const slots = [
+    { kind: "day", label: "Day trader", c: "gold" }, { kind: "swing", label: "Swing trader", c: "silver" }, { kind: "podium", label: "Stage podium", c: "bronze" },
+  ];
+  return `<section class="pp-card pp-shelf">
+    <h2 class="pp-h">Trophies<span>${t.length ? `${t.length} won` : "None yet"}</span></h2>
+    <div class="pp-shelf-row">${slots.map((s) => {
+      const won = t.filter((x) => x.kind === s.kind);
+      return `<div class="pp-cup ${won.length ? "won" : "empty"}">${CUP(won.length ? s.c : "ghost")}${won.length > 1 ? `<em>×${won.length}</em>` : ""}
+        <span>${s.label}</span><small>${won.length ? esc(won.map((x) => x.when).join(", ")) : "Not yet"}</small></div>`;
+    }).join("")}</div>
+    <div class="pp-shelf-plank" aria-hidden="true"></div>
+  </section>`;
 }
 
 function rankSpark(hist, of) {
@@ -207,8 +336,16 @@ function explain(k, p) {
       ["Protected with a stop-loss", "How many positions had a stop-loss set."],
       ["Cash kept", "How much money, on average, wasn't invested."],
       ["Profit locked by a stop-loss", "Stop-losses that sold for more than the position cost."]]],
+    cmp: ["Comparison", [
+      ["Days ahead", "How many trading days each finished ahead of the other this stage."],
+      ["Each row", "The bar leans towards whoever is ahead. The better figure is highlighted. A smaller dip is better."],
+      ["Avg hold", "Shown for interest: holding longer or shorter isn't better or worse."]]],
+    hours: ["When you trade best", [
+      ["The bars", "Trades grouped by the half hour they were placed in, in your time. Taller means more trades."],
+      ["The colour", "How those trades turned out on average: bright green for the best, deep red for the worst."],
+      ["Outside stock hours", "Coin trades placed while the stock market was closed."]]],
     rhythm: ["Rhythm", [
-      ["Each square", `One day of the stage: green when ${who} finished up, red when down. Stronger colour means a bigger day.`],
+      ["Each square", `One day of the stage: bright green for ${who === "you" ? "your" : `${who}'s`} best days, deep red for the worst, softer shades for smaller moves.`],
       ["Weekends", "Count only when coins are held, since stocks don't trade then."],
       ["Streak", "Green days in a row, up to today."]]],
   };

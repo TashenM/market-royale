@@ -274,6 +274,7 @@ export const demo = {
   async bars(symbol, range) { await wait(200); return { points: series(symbol, range) }; },
   async profile(ticker) {
     await wait(300);
+    if (location.search.includes("reveal")) try { localStorage.setItem("mr.unlocked.TASH", JSON.stringify(["rhythm", "compare", "dna"])); } catch { /* */ }
     const all = players;
     const who = ticker ? all.find((x) => x.ticker === ticker) ?? all[0] : all[0];
     const mine = who.id === "me";
@@ -322,6 +323,24 @@ export const demo = {
         { kind: "watch", text: `Only ${Math.round(20 + rnd() * 30)}% of positions had a stop-loss.` },
       ],
       rank_hist: ranks,
+      // how far each player has got, for the unlocks (?reveal shows Analyst notes opening for the first time)
+      progress: { me: { trades: 12, sells: 8, days: 5 }, p2: { trades: 31, sells: 14, days: 5 }, p3: { trades: 18, sells: 7, days: 5 }, p4: { trades: 3, sells: 1, days: 2 } }[who.id],
+      cmp_self: { price: 106.4, win: 63, payoff: 1.1, protected: 72, green: 3, dip: -1.2, hold: 2.4 },
+      rivals: mine ? [
+        { ticker: "KEEG", color: "#ff8a3d", price: 108.9, win: 50, payoff: 1.9, protected: 24, green: 3, dip: -1.3, hold: 0.3, h2h: [2, 3] },
+        { ticker: "AISH", color: "#20c997", price: 101.7, win: 57, payoff: 1.3, protected: 55, green: 2, dip: -2.4, hold: 6.5, h2h: [4, 1] },
+        { ticker: "LIAM", color: "#d14dd6", price: 96.8, win: 33, payoff: 0.8, protected: 40, green: 1, dip: -4.1, hold: 14, h2h: [5, 0] },
+      ] : null,
+      vs_you: mine ? null : { ticker: who.ticker, color: who.color, price: vals.at(-1), win: Math.round((wins.length / Math.max(1, sells.length)) * 100), payoff: 1.9, protected: 24, green: days.filter((q) => q.v > 0).length, dip: -1.3, hold: 0.3,
+        h2h: { p2: [3, 2], p3: [1, 4], p4: [0, 5] }[who.id] ?? [2, 3] },
+      you_color: me.color,
+      hours: (() => {
+        // half-hour blocks of the US trading day, labelled in your time (New York + 7 hours)
+        const bins = Array.from({ length: 13 }, (_, i) => { const m = 570 + i * 30 + 420, hh = Math.floor(m / 60) % 24, mm = m % 60;
+          return { label: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`, n: Math.round(rnd() * (i < 2 || i > 10 ? 5 : 2)), avg: +((rnd() - (i < 2 ? 0.25 : 0.55)) * 14).toFixed(2) }; });
+        return { bins, ticks: [[0, "16:30"], [3, "18:00"], [7, "20:00"], [11, "22:00"], [13, "23:00"]], other: mine ? { n: 3 } : null };
+      })(),
+      trophies: { me: [{ kind: "swing", when: "Week 1" }], p2: [{ kind: "day", when: "Week 1" }, { kind: "day", when: "Week 2" }, { kind: "podium", when: "Stage 1" }], p3: [], p4: [] }[who.id] ?? [],
       // on a friend's page, your own traits are drawn over theirs
       you_dna: mine ? null : { avg_hold_days: 2.4, wins: 5, sells: 8, avg_win: 8.35, avg_loss: 7.92, protected_pct: 72, cash_pct: 18, locks: 3 },
       you_numbers: mine ? null : { trades_week: 6, drawdown: -1.2 },
