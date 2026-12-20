@@ -3,6 +3,10 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.4.2 (21 December 2026)
+
+- Fixed: the top of player pages was squashed and slid under the blurred strip at the top of the screen.
+
 ## 1.4.1 (19 December 2026)
 
 - Fixed: player pages showed "Couldn't load this player" for everyone.

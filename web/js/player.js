@@ -13,7 +13,7 @@ const INFO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12
 const info = (k, label) => `<button class="pp-i" type="button" data-ppinfo="${k}" aria-label="${label}">${INFO}</button>`;
 
 export async function playerPage(root, { ticker, mine } = {}) {
-  root.innerHTML = `<header class="bar pp-bar"><button class="back" aria-label="Back">${icon.back}</button><h1 style="font-size:20px">${mine ? "Your stock" : "Player"}</h1></header>
+  root.innerHTML = `<header class="bar pp-head"><button class="back" aria-label="Back">${icon.back}</button><h1 style="font-size:20px">${mine ? "Your stock" : "Player"}</h1></header>
     <div class="pp"><div class="skeleton" style="height:420px;border-radius:26px"></div></div>`;
   root.querySelector(".back").onclick = () => (history.length > 1 && state.prevRoute ? history.back() : go(mine ? "#/" : "#/ladder"));
   let d;
