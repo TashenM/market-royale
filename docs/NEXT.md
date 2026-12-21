@@ -6,8 +6,8 @@ Why: the game should teach good habits. Free trades reward grabbing $1 profits a
 which isn't how real trading works. A small fee makes every trade a decision without punishing patient traders.
 
 The rule
-- Fee per filled order = the higher of $0.20 or 0.05% of the order's value. Charged on every buy and every sell
-  (a full trade in and out costs at least $0.40). The $0.20 minimum covers orders up to $400.
+- A flat $0.20 per filled order, whatever its size. Charged on every buy and every sell, so a full trade in and out
+  costs $0.40. (A 0.05% rate above $400 was considered and dropped: with ~$1,000 accounts it barely ever applied.)
 - Same rule for stocks and coins.
 - Charged only when an order fills. Cancelled, waiting and rejected orders are free.
 - Stop-loss and profit-lock sales pay it too (every real sale does).
@@ -16,7 +16,7 @@ The rule
 
 Rough effect (about $1,100 account, $250 trades)
 - 3-4 trades in and out a week: about $4 a stage. 2 a day: about $12 a stage. 10 a day: about $60 a stage.
-- Grabbing $1 on a $250 trade keeps $0.60. Waiting for $3 keeps $2.60.
+- Grabbing $1 on any trade keeps $0.60. Waiting for $3 keeps $2.60.
 
 Showing it (so it teaches, not just costs)
 - Order screen: the fee and the break-even price before you confirm ("Fee $0.20 · profit above $X").
