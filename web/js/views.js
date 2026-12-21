@@ -103,6 +103,15 @@ export function signIn(root, mode = "in") {
 /* ───────────────────────── home ───────────────────────── */
 let homeTimer;
 const nyToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const nyDate = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+// what a holding made on its latest trading day: from the previous close, or from what you paid if you bought it that day
+function dayGain(p) {
+  const qty = Number(p.qty), price = Number(p.price), prev = Number(p.prev_close) || null;
+  if (!prev) return 0;
+  const boughtThatDay = p.since && p.price_at && nyDate(p.since) === nyDate(p.price_at) && Number(p.cost) > 0;
+  return qty * (price - (boughtThatDay ? Number(p.cost) / qty : prev));
+}
+const dayWord = (d) => !d?.day || d.day === nyToday() ? "Today" : new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const addDays = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 function nyMonday() { const t = nyToday(), w = new Date(t + "T12:00:00Z").getUTCDay(); return addDays(t, -((w + 6) % 7)); }
 /** Seven cells, Monday to Sunday. With no calendar yet, weekdays are assumed open. */
@@ -167,7 +176,7 @@ export async function home(root, opts = {}) {
   const [h, ladder, roster, spy, day] = await Promise.all([
     refreshHome(), db.ladder().catch(() => []), state.roster ?? db.players().catch(() => []),
     db.prices(["SPY"]).then((r) => r[0] ?? null).catch(() => null),
-    scope === "today" ? db.raceDay().catch(() => null) : null,
+    db.raceDay().catch(() => null),   // the day's figure, shown on every tab
   ]);
   state.roster = roster;
   const tickerOf = (id) => roster.find((p) => p.id === id)?.ticker ?? "";
@@ -204,7 +213,7 @@ export async function home(root, opts = {}) {
   }
 
   const unrealizedOf = (hh) => hh.positions.reduce((t, p) => t + Number(p.value) - Number(p.cost), 0);
-  const todayOf = (hh) => hh.positions.reduce((s, p) => s + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
+  const todayOf = (hh) => hh.positions.reduce((s, p) => s + dayGain(p), 0);
   const totalOf = (hh) => hh.positions.reduce((s, p) => s + Number(p.value), 0) + Number(hh.account.cash) + Number(hh.account.reserved || 0);
   const posPct = (p) => p.prev_close ? ((p.price - p.prev_close) / p.prev_close) * 100 : 0;
 
@@ -284,6 +293,7 @@ export async function home(root, opts = {}) {
   const draw = (animate, from) => {
     const { h: hh, ladder: lad } = cur, aa = hh.account, ww = hh.week;
     const meDay = cur.day?.players?.find((p) => p.me);
+    const dayVal = Number(meDay?.now ?? todayOf(hh));
     const val = Number(scope === "today" ? (meDay?.now ?? todayOf(hh)) : scope === "week" ? ww.earnings : aa.earnings);
     earnEl.className = `big ${tone(val)}`;
     if (from != null) liveChange(earnEl, from, val, signed);
@@ -301,7 +311,7 @@ export async function home(root, opts = {}) {
         <div class="sp-keys"><span class="sp-k s">Stocks <b class="${tone(sp.stocks)}">${signed(sp.stocks)}</b></span><span class="sp-k c">Crypto <b class="${tone(sp.crypto)}">${signed(sp.crypto)}</b></span></div>`;
     }
     subEl.innerHTML = scope === "today" ? `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b><span class="dotsep"></span>Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>`
-      : `${scope === "week" ? `Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>` : `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b>`}<span class="dotsep"></span>Today <b class="${tone(todayOf(hh))}">${signed(todayOf(hh))}</b>`;
+      : `${scope === "week" ? `Stage <b class="${tone(aa.earnings)}">${signed(aa.earnings)}</b>` : `Week <b class="${tone(ww.earnings)}">${signed(ww.earnings)}</b>`}<span class="dotsep"></span>${dayWord(cur.day)} <b class="${tone(dayVal)}">${signed(dayVal)}</b>`;
 
     // chart: today's line minute by minute, this week from Monday, or the whole stage
     let curve;
@@ -367,7 +377,7 @@ export async function home(root, opts = {}) {
 
   // the live minute: new figures tick in place, holdings show which way they moved
   const update = (next) => {
-    const prev = cur; cur = { ...next, day: next.day ?? (scope === "today" ? prev.day : null) };
+    const prev = cur; cur = { ...next, day: next.day ?? prev.day };
     const ph = prev.h, nh = cur.h;
     const set = (sel, from, to, fmt = money, toned = false) => {
       const el = root.querySelector(sel); if (!el) return;
@@ -736,14 +746,14 @@ function holdStats(p, h) {
   const qty = Number(p.qty), cost = Number(p.cost), value = Number(p.value), price = Number(p.price);
   const gain = value - cost, gp = cost ? (gain / cost) * 100 : 0;
   const prev = Number(p.prev_close) || null;
-  const today = prev ? qty * (price - prev) : null, todayPct = prev ? (price / prev - 1) * 100 : null;
+  const today = prev ? dayGain(p) : null, todayPct = prev ? (price / prev - 1) * 100 : null;
   const all = h.positions.reduce((t, x) => t + Number(x.value), 0) + Number(h.account.cash) + Number(h.account.reserved || 0);
   return { qty, cost, value, price, gain, gp, avg: qty ? cost / qty : 0, today, todayPct, share: all ? (value / all) * 100 : 0 };
 }
 
 function holdSummary(h) {
   const cost = h.positions.reduce((t, p) => t + Number(p.cost), 0), value = h.positions.reduce((t, p) => t + Number(p.value), 0);
-  const today = h.positions.reduce((t, p) => t + (p.prev_close ? Number(p.qty) * (Number(p.price) - Number(p.prev_close)) : 0), 0);
+  const today = h.positions.reduce((t, p) => t + dayGain(p), 0);
   const gain = value - cost;
   return `<div class="hsum" data-hsum>
     <div><span>Invested</span><b class="num">${money(cost)}</b></div>

@@ -3,6 +3,14 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.4.3 (21 December 2026)
+
+- Fixed: the "Today" figure next to Week and Stage on the dashboard could be wrong. It now matches your account's real change
+  for the day, including stocks you sold that day and anything you bought that day (counted from what you paid).
+- Before the market opens, that figure is labelled with the day it covers (for example "Friday") instead of "Today".
+- Positions: a holding bought today now shows its gain or loss from what you paid, not from the previous close.
+- Only the display was affected. Earnings, rankings and points were always correct.
+
 ## 1.4.2 (21 December 2026)
 
 - Fixed: the top of player pages was squashed and slid under the blurred strip at the top of the screen.
