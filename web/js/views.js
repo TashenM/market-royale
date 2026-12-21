@@ -816,6 +816,7 @@ function holdDetail(p, s, stop, target, lock) {
       ${stat("Worth now", money(s.value))}
       ${stat("Today", s.today != null ? signed(s.today) : "–", tone(s.today ?? 0))}
       ${stat("Of your money", `${Math.round(s.share)}%`)}
+      ${FEE ? stat("Break-even", pxMoney((s.cost + FEE) / s.qty)) : ""}
       ${days != null ? stat("Held for", days === 0 ? "Today" : `${days} day${days === 1 ? "" : "s"}`) : ""}
     </div>
     <div class="hprot">
@@ -1192,6 +1193,10 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
 // saved levels come back as a move from today's price (to 0.1%, so a break-even stop stays where it was set)
 const pctOf = (level, price) => level ? Math.round(((level / price) - 1) * 1000) / 10 : null;
 
+// trading fee per filled order (mockup: only in the demo with ?fees)
+const FEE = new URLSearchParams(location.search).has("fees") ? 0.2 : 0;
+const feeWord = () => FEE < 1 ? `${Math.round(FEE * 100)}c fee` : `${money(FEE)} fee`;
+
 function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits, after }) {
   const h = state.home, open = isCrypto(symbol) || h?.clock?.is_open;   // crypto trades around the clock
   const unitWord = isCrypto(symbol) ? label(symbol) : "shares";
@@ -1262,10 +1267,13 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       el.dataset.side = side;
       const n = Number(amt || 0), all = side === "sell" && mode === "all";
       let note = "", err = false;
-      if (all) note = `${shares(pos.qty)} shares, worth about ${money(posValue)} now.`;
+      const gainOn = (v) => v - FEE - Number(pos?.cost ?? 0) * (v / (posValue || 1));   // profit on the part sold, after the fee
+      if (all) note = FEE ? `You get about ${money(posValue - FEE)} · ${signed(gainOn(posValue))}` : `${shares(pos.qty)} shares, worth about ${money(posValue)} now.`;
       else if (n > max() + 0.004) { note = side === "buy" ? `You have ${money(cash)} to spend.` : `You own ${money(posValue)} of ${symbol}.`; err = true; }
       else if (n > 0 && n < 1) { note = "The smallest order is $1."; err = true; }
       else if (n > 0 && lim.on && lim.price) note = `About ${Number((n / lim.price).toFixed(n / lim.price < 1 ? 5 : 3))} ${unitWord} if it ${side === "buy" ? "buys" : "sells"} at ${pxMoney(lim.price)}`;
+      else if (n > 0 && price && FEE && side === "buy") { const q = (n - FEE) / (lim.on && lim.price ? lim.price : price); note = `${Number(q.toFixed(q < 1 ? 4 : 3))} ${unitWord} · profit above ${pxMoney((n + FEE) / q)}`; }
+      else if (n > 0 && price && FEE) note = `You get ${money(n - FEE)} · ${signed(gainOn(n))}`;
       else if (n > 0 && price) note = `About ${Number((n / price).toFixed(n / price < 1 ? 5 : 3))} ${unitWord} at ${money(price)}`;
       else note = side === "buy" ? `${money(cash)} available` : `You own ${money(posValue)}`;
       if (!open && !err && n > 0 && !lim.on) note += `. Fills at the opening price ${whenOpens(h?.clock?.next_open)}.`;
@@ -1273,6 +1281,9 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       amountEl.classList.toggle("blank", !amt && !all);
       amountEl.classList.toggle("words", all);
       const ne = el.querySelector(".amount-note"); ne.textContent = note; ne.classList.toggle("err", err);
+      if (FEE && side === "sell" && !err && note.includes(" · ")) {   // colour the profit, no extra words
+        const [a, g] = note.split(" · "); ne.innerHTML = `${esc(a)} · <b class="${g.startsWith("-") || g.startsWith("−") ? "down" : "up"}">${esc(g)}</b>`;
+      }
 
       // the gauge: how much of your cash (or of this holding) is going in
       const share = all ? 1 : Math.min(1, n / (max() || 1));
@@ -1300,8 +1311,9 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
       if (panel && side === "buy") panel.set(n || 100);
       el.querySelector(".go").classList.toggle("off", !valid());
       const at = lim.on && lim.price ? ` at ${pxMoney(lim.price)}` : "";
-      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}${at}` : "Slide to buy")
-        : all ? `Slide to sell all ${label(symbol)}` : valid() ? `Slide to sell ${money(n)}${at}` : "Slide to sell";
+      const fw = FEE && valid() ? ` · ${feeWord()}` : "";
+      sl.label = side === "buy" ? (valid() ? `Slide to buy ${money(n)}${at}${fw}` : "Slide to buy")
+        : all ? `Slide to sell all${fw}` : valid() ? `Slide to sell ${money(n)}${at}${fw}` : "Slide to sell";
       drawProtect(); drawPriceRow();
     };
     const showView = (v) => {
@@ -1466,7 +1478,7 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
             <div class="tk-amt">${value != null ? money(value) : "All shares"}</div>
             <div class="perf"></div>
             <dl>${filled
-              ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div><div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
+              ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div>${FEE ? `<div><dt>Fee</dt><dd>${money(FEE)}</dd></div>` : ""}<div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
               : o.at_price ? `<div><dt>${side === "buy" ? "Buys" : "Sells"}</dt><dd>At ${money(o.at_price)} or ${o.at_dir === "down" ? "lower" : "higher"}</dd></div><div><dt>Until</dt><dd>It fills or you cancel</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
               : `<div><dt>Fills at</dt><dd>Open price</dd></div><div><dt>When</dt><dd>${time(opensAt)}</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`}</dl>
             ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
