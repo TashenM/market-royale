@@ -3,6 +3,27 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.5.0 (22 December 2026): trading fees
+
+**From Monday 28 December, midnight South African time, every buy and every sell costs 20c.** It switches on by itself;
+trades are free until then.
+- Buying: the fee comes out of the amount you type. A $100 buy takes exactly $100: 20c is the fee, $99.80 buys shares.
+- Selling: the fee comes off what you get back. Stop-loss and take-profit sales count too.
+- It goes by when an order fills, so an order placed before the start that fills after it pays the fee.
+- Cancelled orders are free, and so is the automatic cash-in when a stage ends.
+- Earnings, the Ladder, points and awards are all after fees.
+
+**Where you'll see it**
+- Order screen: the fee on the slider, and the price you need to be in profit.
+- Receipts and your trade history show the fee on each trade.
+- Positions: the break-even price of each holding.
+- Your stock page: total fees under your trades, and an analyst note if they take a big share of your profit.
+- A short note the first time you place an order after fees start.
+
+**Fixes**
+- The "Break even" stop-loss covers the fee for selling.
+- The Protect screen no longer squeezes the logo and price when the text is long.
+
 ## 1.4.4 (22 December 2026)
 
 - A card on the dashboard lets everyone know that trading fees start on Monday 28 December: 20c for each buy and each sell.
