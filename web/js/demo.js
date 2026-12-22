@@ -43,6 +43,7 @@ function raceSeries(week) {
   });
 }
 const now = Date.now();
+const FEE = new URLSearchParams(location.search).has("fees") ? 0.2 : 0;   // ?fees: trading fees already running
 const iso = (ms) => new Date(ms).toISOString();
 const NAMES = {
   "BTC-USD": "Bitcoin", "ETH-USD": "Ethereum", "SOL-USD": "Solana", "XRP-USD": "XRP", "DOGE-USD": "Dogecoin", "ADA-USD": "Cardano", "AVAX-USD": "Avalanche", "LINK-USD": "Chainlink",
@@ -153,6 +154,7 @@ export const demo = {
       account: { cash, deposits, equity: +(equity + drift).toFixed(2), earnings: +(equity - deposits + drift).toFixed(2), reserved: 50 },
       positions: positions.map((p, i) => ({ ...p, price: +(p.price + (i === 0 ? drift / p.qty : 0)).toFixed(2), value: +(p.value + (i === 0 ? drift : 0)).toFixed(2) })),
       queued, curve,
+      fee: FEE ? { now: FEE, next: null } : { now: 0, next: { amount: 0.2, from: "2026-12-27T22:00:00Z" } },
       crypto_held: true,
       split: { week: split("me", +(equity - deposits - 70.11 + drift).toFixed(2)), stage: split("me", +(equity - deposits + drift).toFixed(2)) },
       ...(ROOKIE ? { account: { cash: 1000, deposits: 1000, equity: 1000, earnings: 0, reserved: 0 }, positions: [], queued: [], curve: [[iso(now - 3 * 86400e3), 0], [iso(now), 0]],
@@ -308,7 +310,7 @@ export const demo = {
       index: { now: vals.at(-1), prev_close: vals.at(-5), high: Math.max(...vals), low: Math.min(...vals) },
       spx_now: spx.at(-1)[1], series, spx, you, trades, week_from: Date.parse("2026-12-21T05:00:00Z") < t1 ? Date.parse("2026-12-21T05:00:00Z") : t0 + 2 * 864e5,
       value: +(1100 * vals.at(-1) / 100).toFixed(2), topups: 100,
-      numbers: { trades: trades.length, trades_week: Math.min(trades.length, 4 + Math.round(rnd() * 5)), beta: mine ? 1.6 : 0.7 + rnd() * 1.6, drawdown: -((Math.max(...vals) - Math.min(...vals.slice(vals.indexOf(Math.max(...vals))))) / Math.max(...vals) * 100) },
+      numbers: { trades: trades.length, fees: +(trades.length * FEE).toFixed(2), trades_week: Math.min(trades.length, 4 + Math.round(rnd() * 5)), beta: mine ? 1.6 : 0.7 + rnd() * 1.6, drawdown: -((Math.max(...vals) - Math.min(...vals.slice(vals.indexOf(Math.max(...vals))))) / Math.max(...vals) * 100) },
       dna: { avg_hold_days: mine ? 2.4 : [0.3, 6.5, 14][who.id === "p2" ? 0 : who.id === "p3" ? 1 : 2], wins: wins.length, sells: sells.length,
         avg_win: +(8 + rnd() * 10).toFixed(2), avg_loss: +(4 + rnd() * 8).toFixed(2), protected_pct: mine ? 72 : 20 + rnd() * 70, cash_pct: mine ? 18 : 5 + rnd() * 40, locks: mine ? 3 : Math.round(rnd() * 3) },
       days, streak, best_weekday: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][seed % 5],
@@ -401,19 +403,19 @@ export const demo = {
     const [c] = PX[symbol] ?? [100];
     if (ex.stop || ex.target) EXITS[symbol] = { symbol, stop_price: ex.stop, target_price: ex.target, ref_price: c };
     if (ex.at) return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 98, symbol, side: "buy", amount, status: "queued", at_price: ex.at, at_dir: ex.at < c ? "down" : "up" } };
-    return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: amount / c, fill_value: amount } };
+    return { market_open: true, exits: EXITS[symbol] ?? null, order: { id: 99, symbol, side: "buy", amount, status: "filled", fill_price: c, fill_qty: (amount - FEE) / c, fill_value: amount, fee: FEE } };
   },
   async sell(symbol, o) {
     await wait(600);
     const [c] = PX[symbol] ?? [100];
     const p = positions.find((x) => x.symbol === symbol);
     const q = o.all ? p.qty : o.amount / c;
-    return { market_open: true, order: { id: 100, symbol, side: "sell", status: "filled", fill_price: c, fill_qty: q, fill_value: +(q * c).toFixed(2) } };
+    return { market_open: true, order: { id: 100, symbol, side: "sell", status: "filled", fill_price: c, fill_qty: q, fill_value: +(q * c - FEE).toFixed(2), fee: FEE } };
   },
   async cancel() { await wait(); },
   async activity() {
     if (ROOKIE) return { orders: [], cash: [{ kind: "start", amount: 1000, week: 2, at: iso(now - 2 * 3600e3), accounts: { stage_id: 1 } }] };
-    return { orders, cash: [
+    return { orders: orders.map((o) => ({ ...o, fee: o.status === "filled" ? FEE : 0 })), cash: [
       { kind: "topup", amount: 100, week: 2, at: iso(now - 80 * 3600e3), accounts: { stage_id: 1 } },
       { kind: "start", amount: 1000, week: 1, at: iso(now - 100 * 3600e3), accounts: { stage_id: 1 } },
     ] };
