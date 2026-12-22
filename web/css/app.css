@@ -507,6 +507,7 @@ a { color: inherit; }
 .ticket .tk-top span { font-size: 13.5px; color: var(--arena-ink-2); }
 .ticket .tk-amt { margin-top: 14px; font-size: 46px; line-height: 1; font-weight: 850; font-variation-settings: "wdth" 70; font-variant-numeric: tabular-nums; }
 .ticket dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
+.ticket dl.four { grid-template-columns: repeat(4, auto); justify-content: space-between; }
 .ticket dt { font-size: 12px; color: var(--arena-ink-2); font-weight: 600; }
 .ticket dd { margin: 2px 0 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .stamp {
@@ -2009,3 +2010,13 @@ a { color: inherit; }
 .feenote button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 14px; background: #2b1c00; color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
 .feenote.bye { height: 0 !important; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .feenote { transition: none; } .feenote::after { display: none; } .coin-in { animation: none; } }
+
+/* trade history with a fee: wraps instead of cutting the fee off */
+.row .t2.wrap { white-space: normal; }
+.t2-fee { white-space: nowrap; }
+/* order and protect sheets: the logo and price keep their size, the text in between wraps */
+.deck-head .tile, .deck-head .deck-px { flex: none; }
+.deck-head .min { flex: 1 1 0; min-width: 0; }
+.deck-head .min .sub { white-space: normal; }
+.ec-pre button { padding: 0; }
+.ec-pre button.even { flex: 1.6; font-size: 11px; }

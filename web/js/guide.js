@@ -2,7 +2,7 @@
 // the first time a player opens it, plus tours for the trade deck and its protection options.
 import { db } from "./data.js";
 import { esc, whenOpens } from "./fmt.js";
-import { state, refreshHome } from "./views.js";
+import { state, refreshHome, feeAt } from "./views.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 let busy = false, queued = null;
@@ -76,13 +76,17 @@ const TOURS = {
     { sel: ".deck .protect-row:not(.price-row)", title: "Stop-loss and take-profit", text: "Optional automatic sells: one if the price falls to a level you set, one if it rises to a level you set." },
     { sel: ".deck .go", title: "Confirm", text: "Slide all the way across to place the order. If the market is closed, it goes through when the market opens.", done: "Done" },
   ],
+  fee: () => [
+    { sel: ".deck .go", title: `${Math.round(feeAt() * 100)}c per trade`, text: "Every buy and every sell costs this, and the amounts here already include it. Fewer, better trades keep more of your profit.", done: "Got it" },
+  ],
   protect: () => [
     { sel: ".rail", title: "Set your levels", text: "Drag the red marker for your stop-loss and the green marker for your take-profit." },
     { sel: ".exitcards", title: "What happens", text: "Each side shows the price it sells at and roughly what you'd gain or lose. Use the switch to turn either one off.", done: "Done" },
   ],
   profit: () => [
-    { sel: ".rail-paid", title: "What you paid", text: "This line is your buy price. Everything between it and Now is profit." },
-    { sel: ".exitcard.stop", title: "Lock in a gain", text: "Put your stop-loss in the green and it only sells if the price drops back to it, so you keep that profit. Break even puts it right at what you paid.", done: "Done" },
+    feeAt() ? { sel: ".rail-paid", title: "Break even", text: "Sell above this line and you're in profit, fees included." }
+      : { sel: ".rail-paid", title: "What you paid", text: "This line is your buy price. Everything between it and Now is profit." },
+    { sel: ".exitcard.stop", title: "Lock in a gain", text: `Put your stop-loss in the green and it only sells if the price drops back to it, so you keep that profit. ${feeAt() ? "Break even gets back what you paid, fees included." : "Break even puts it right at what you paid."}`, done: "Done" },
   ],
   limit: () => [
     { sel: ".limit .lp-price", title: "Your price", text: "Tap it to type a price, or nudge it with − and +. Below the live price waits for a dip; above waits for a climb." },
@@ -120,6 +124,7 @@ export async function runSheetGuide(key) {
   const m = await me(); if (!m || seen(m, key) || !seen(m, "welcome")) return;
   await new Promise((r) => setTimeout(r, 420));   // let the sheet finish sliding up
   await tour(key);
+  return true;
 }
 
 async function tour(key) {

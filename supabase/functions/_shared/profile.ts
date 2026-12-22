@@ -110,7 +110,7 @@ export async function profile(callerId: string, ticker: string | null) {
 
   const [{ data: snaps }, { data: orders }, { data: log }, { data: secRows }, { data: awards }, { data: podium }] = await Promise.all([
     admin.rpc("mr_profile_series", { p_stage: stage.id }),
-    admin.from("orders").select("account_id,symbol,side,status,fill_qty,fill_value,realized,fill_source,filled_at").in("account_id", ids).eq("status", "filled"),
+    admin.from("orders").select("account_id,symbol,side,status,fill_qty,fill_value,realized,fee,fill_source,filled_at").in("account_id", ids).eq("status", "filled"),
     admin.from("exit_log").select("account_id,symbol,stop_price,at").in("account_id", ids),
     admin.from("player_sections").select("player_id,section,opened_at").in("player_id", accs.map((a) => a.player_id)),
     admin.from("awards").select("kind,period,player_id").eq("player_id", who.player_id),
@@ -262,6 +262,14 @@ export async function profile(callerId: string, ticker: string | null) {
       ? { kind: "good", text: `${mine ? "Your" : "Their"} winners run longer than ${you} losers (<b>${hw.toFixed(1)} days</b> vs <b>${hl.toFixed(1)}</b>). Cutting losses early is what good traders do.` }
       : { kind: "watch", text: `${mine ? "You hold" : "They hold"} losers longer than winners (<b>${hl.toFixed(1)} days</b> vs <b>${hw.toFixed(1)}</b>). Letting losses run is a common trap.` });
   }
+  // fees eating into profit: compared with what the sells would have made without them
+  const feesPaid = r2(ordersOf(who.id).reduce((t: number, o: Row) => t + num(o.fee), 0));
+  const beforeFees = S.sells.reduce((t, s) => t + s.gain, 0) + feesPaid;
+  if (feesPaid >= 1 && beforeFees > 0 && feesPaid / beforeFees >= 0.15) {
+    const share = Math.round((feesPaid / beforeFees) * 100);
+    notes.push({ kind: "watch", text: share >= 100 ? `Fees have taken all of ${you} profit this stage. Fewer, bigger moves would keep more of it.`
+      : `Fees have taken <b>${share}%</b> of ${you} profit this stage. Fewer, better trades would keep more of it.` });
+  }
   const recentLoss = S.losses.slice(-4);
   if (recentLoss.length >= 2) {
     const unprotected = recentLoss.filter((s) => !logOf(who.id).some((e) => e.symbol === s.symbol && e.stop_price != null && +new Date(e.at) <= s.t)).length;
@@ -302,7 +310,7 @@ export async function profile(callerId: string, ticker: string | null) {
     trades: S.sells.map((s) => ({ t: s.t, kind: "sell", gain: r2(s.gain) })),
     week_from: weekStart,
     value: lastSnap ? num(lastSnap.equity) : num((who as Row).cash), topups: Math.max(0, num((who as Row).deposits) - 1000),
-    numbers: { trades: ordersOf(who.id).length, beta, drawdown: S.dip },
+    numbers: { trades: ordersOf(who.id).length, fees: feesPaid, beta, drawdown: S.dip },
     // detail for sections that aren't open is left out entirely
     dna: open.includes("dna") ? { avg_hold_days: S.hold, wins: S.wins.length, sells: S.sells.length, avg_win: r2(mean(S.wins.map((s) => s.gain))),
       avg_loss: r2(Math.abs(mean(S.losses.map((s) => s.gain)))), protected_pct: S.protected,

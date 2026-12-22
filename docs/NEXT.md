@@ -33,9 +33,11 @@ Showing it (so it teaches, not just costs)
 - Trade history shows the fee on each fill.
 - A short guide step and a changelog note before it starts, explaining why fees exist.
 
-Build notes
-- Server-side only: work out and take the fee inside the fill (mr_buy/mr_sell/exit sells), log it on the order
-  (new orders.fee column) and as a cash event (new kind 'fee'), so cash still matches the ledger.
-- Buys: the fee comes out of the amount typed, so a $100 buy fills $99.80 of shares and exactly $100 leaves cash.
-- Earnings checks: realized + open profit - fees = earnings.
-- The demo needs sample fees too.
+Built for 1.5.0 (on next, not shipped)
+- The fee sits in trade_fees (from_at, amount), so the server switches it on by date. orders.fee records each one.
+- Buys: comes out of the amount typed and counts as part of what you paid. Sells: comes off what you get back.
+  No separate cash event, so cash still matches the ledger and every earnings figure stays right by itself.
+- Never more than the sale itself. The automatic cash-in when a stage ends is free.
+- "Break even" on the stop-loss includes the sell fee.
+- Fees note on the stock page when fees reach 15% of the stage's profit from sells.
+- Also fixed: the Protect sheet's logo and price were squeezed by long text.

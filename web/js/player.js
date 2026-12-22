@@ -78,7 +78,7 @@ function page(d, range, rival) {
       ${num("Worth", money(d.value))}
       ${num("Stage high", idx(x.high))}
       ${num("Stage low", idx(x.low))}
-      ${num("Trades", String(d.numbers.trades))}
+      ${num("Trades", String(d.numbers.trades), d.numbers.fees ? `${money(d.numbers.fees)} in fees` : "")}
       ${num("Swings vs market", d.numbers.beta != null ? `${d.numbers.beta.toFixed(1)}×` : "–")}
       ${num("Biggest dip", `${d.numbers.drawdown.toFixed(1)}%`)}
     </div>
@@ -133,7 +133,7 @@ function page(d, range, rival) {
 }
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
-const num = (k, v) => `<div><span>${k}</span><b class="num">${v}</b></div>`;
+const num = (k, v, small = "") => `<div><span>${k}</span><b class="num">${v}</b>${small ? `<em>${small}</em>` : ""}</div>`;
 
 /* where on the day-trader → investor line their average hold sits */
 function style(dna) {
@@ -342,7 +342,7 @@ function explain(k, p) {
     fund: ["Fundamentals", [
       ["Worth", "Cash plus everything held, at today's prices."],
       ["Stage high and low", "The highest and lowest the share price has been this stage."],
-      ["Trades", "Buys and sells this stage."],
+      ["Trades", "Buys and sells this stage, and what they've cost in fees."],
       ["Swings vs market", "How much the share price moves compared with the market. 1.0× moves like it; 1.6× swings 60% more."],
       ["Biggest dip", "The biggest drop from a high point this stage."]]],
     dna: ["Trading DNA", [
