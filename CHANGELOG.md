@@ -3,6 +3,11 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.4.4 (22 December 2026)
+
+- A card on the dashboard lets everyone know that trading fees start on Monday 28 December: 20c for each buy and each sell.
+  Trades are free until then. Tap "Got it" and it's gone for good on that device; otherwise it goes by itself when fees start.
+
 ## 1.4.3 (21 December 2026)
 
 - Fixed: the "Today" figure next to Week and Stage on the dashboard could be wrong. It now matches your account's real change

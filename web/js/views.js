@@ -169,11 +169,11 @@ function left(ts) {
 }
 /** Day of the trading week in New York, 0 = Monday … 4 = Friday (weekends count as Friday). */
 
-// Heads-up before trading fees start: shown until "Got it", or until they begin (mockup: only with ?feenote)
+// Heads-up before trading fees start: shown until "Got it", or until they begin
 const FEES_FROM = Date.parse("2026-12-27T22:00:00Z");   // Monday 28 December, midnight South African time
 const FEENOTE_KEY = "mr-feenote-seen";
 function feeNote() {
-  if (!new URLSearchParams(location.search).has("feenote") || Date.now() >= FEES_FROM) return "";
+  if (Date.now() >= FEES_FROM) return "";
   try { if (localStorage.getItem(FEENOTE_KEY)) return ""; } catch { /* private mode: just show it */ }
   if (state.feeNoteSeen) return "";
   return `<section class="feenote" data-feenote><span class="coin" aria-hidden="true"><span class="coin-in">${[-2, -1, 0, 1, 2].map((z) => `<i style="--z:${z}px"></i>`).join("")}<b class="coin-f">20c</b><b class="coin-f tails"><svg viewBox="0 0 24 24"><path d="M6 8v11M12 4v13M18 7v12"/><rect x="4" y="11" width="4" height="5" rx="1"/><rect x="10" y="7" width="4" height="7" rx="1"/><rect x="16" y="10" width="4" height="6" rx="1"/></svg></b></span></span>
@@ -1218,7 +1218,7 @@ function protectPanel(host, { symbol, price, stake, paid, initial, onChange }) {
 const pctOf = (level, price) => level ? Math.round(((level / price) - 1) * 1000) / 10 : null;
 
 // trading fee per filled order (mockup: only in the demo with ?fees)
-const FEE = new URLSearchParams(location.search).has("fees") ? 0.2 : 0;
+const FEE = CONFIG.demo && new URLSearchParams(location.search).has("fees") ? 0.2 : 0;
 const feeWord = () => FEE < 1 ? `${Math.round(FEE * 100)}c fee` : `${money(FEE)} fee`;
 
 function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits, after }) {
