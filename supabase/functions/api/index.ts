@@ -100,8 +100,10 @@ Deno.serve(async (req) => {
         let price: number | null = null, source: string | null = null;
         if (open) {
           const p = crypto ? await cryptoLive(asset.pair) : await livePrice(symbol);
-          if (!p) return reply({ error: `We couldn't get a live price for ${symbol.replace(/-USD$/, "")}. Try again in a minute.` }, 503);
-          price = p.price; source = p.source;
+          // a quiet stock can go minutes between trades. The last price may be stale, so the order waits and the tick
+          // fills it at the next real trade. Coins always have a live quote, so for them this is a real outage.
+          if (!p && crypto) return reply({ error: `We couldn't get a live price for ${symbol.replace(/-USD$/, "")}. Try again in a minute.` }, 503);
+          if (p) { price = p.price; source = p.source; }
         }
         // a price order: the server works out which way it waits from the live (or last) price
         let dir: string | null = null;
