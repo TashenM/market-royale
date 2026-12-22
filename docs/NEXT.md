@@ -1,6 +1,6 @@
 # Notes for the next update
 
-## Trading fees (start with the next stage, not mid-stage)
+## Trading fees (start Monday 28 December 2026)
 
 Why: the game should teach good habits. Free trades reward grabbing $1 profits and trading in and out all day,
 which isn't how real trading works. A small fee makes every trade a decision without punishing patient traders.
@@ -12,7 +12,14 @@ The rule
 - Charged only when an order fills. Cancelled, waiting and rejected orders are free.
 - Stop-loss and profit-lock sales pay it too (every real sale does).
 - Taken from cash, so it counts against earnings, the Ladder and points like any other cost.
-- Starts at the first stage that opens after this ships. Never charged retroactively.
+- Starts Monday 28 December 2026 at 00:00 South African time (week 3 of stage 1). Decided 22 Dec, instead of waiting
+  for stage 2. Never charged retroactively. What counts is when an order fills, so an order placed before then that
+  fills after pays the fee. The server switches it on by date.
+
+Telling people first
+- A small dashboard card: "Fees start Monday 28 Dec. Each buy and sell will cost 20c. Trades
+  are free until then." It goes for good on "Got it" (remembered per device), or by itself once fees start.
+- This has to go out ahead of the fees, so it ships first.
 
 Rough effect (about $1,100 account, $250 trades)
 - 3-4 trades in and out a week: about $4 a stage. 2 a day: about $12 a stage. 10 a day: about $60 a stage.
@@ -29,7 +36,6 @@ Showing it (so it teaches, not just costs)
 Build notes
 - Server-side only: work out and take the fee inside the fill (mr_buy/mr_sell/exit sells), log it on the order
   (new orders.fee column) and as a cash event (new kind 'fee'), so cash still matches the ledger.
-- Buys: the fee comes out of the cash set aside, so a $100 buy fills $99.80 of shares (or reserve amount + fee;
-  decide which reads better on the order screen).
+- Buys: the fee comes out of the amount typed, so a $100 buy fills $99.80 of shares and exactly $100 leaves cash.
 - Earnings checks: realized + open profit - fees = earnings.
 - The demo needs sample fees too.

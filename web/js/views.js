@@ -169,6 +169,29 @@ function left(ts) {
 }
 /** Day of the trading week in New York, 0 = Monday … 4 = Friday (weekends count as Friday). */
 
+// Heads-up before trading fees start: shown until "Got it", or until they begin (mockup: only with ?feenote)
+const FEES_FROM = Date.parse("2026-12-27T22:00:00Z");   // Monday 28 December, midnight South African time
+const FEENOTE_KEY = "mr-feenote-seen";
+function feeNote() {
+  if (!new URLSearchParams(location.search).has("feenote") || Date.now() >= FEES_FROM) return "";
+  try { if (localStorage.getItem(FEENOTE_KEY)) return ""; } catch { /* private mode: just show it */ }
+  if (state.feeNoteSeen) return "";
+  return `<section class="feenote" data-feenote><span class="feenote-c" aria-hidden="true">20c</span>
+    <div class="min"><b>Fees start Monday 28 Dec</b><span>Each buy and sell will cost 20c. Trades are free until then.</span></div>
+    <button type="button" data-gotit>Got it</button></section>`;
+}
+function bindFeeNote(root) {
+  const card = root.querySelector("[data-feenote]");
+  if (!card) return;
+  card.querySelector("[data-gotit]").onclick = () => {
+    state.feeNoteSeen = true;
+    try { localStorage.setItem(FEENOTE_KEY, "1"); } catch { /* fine */ }
+    card.style.height = card.offsetHeight + "px"; card.offsetHeight;   // fix the height so it can fold away
+    card.classList.add("bye");
+    setTimeout(() => card.remove(), 320);
+  };
+}
+
 export async function home(root, opts = {}) {
   clearInterval(homeTimer);
   if (!state.home) root.innerHTML = `<div class="topline">${brand(30, 19)}</div><div class="arena skeleton" style="height:430px"></div>`;
@@ -230,7 +253,7 @@ export async function home(root, opts = {}) {
   const unrealized = unrealizedOf(h), realized = Number(a.earnings) - unrealized, today = todayOf(h);
   root.classList.toggle("mkt-open", !!h.clock?.is_open);
   root.classList.toggle("mkt-closed", !h.clock?.is_open);
-  root.innerHTML = `${top}
+  root.innerHTML = `${top}${feeNote()}
     <section class="arena">
       <div class="arena-top">
         <div class="scope" role="group" aria-label="Show earnings for">
@@ -438,6 +461,7 @@ export async function home(root, opts = {}) {
   state.homeShown = shown;
   state.onLive = () => home(root, { live: true });
 
+  bindFeeNote(root);
   bindAvatar(root, h.me);
   // stop-loss / take-profit on a waiting buy
   root.querySelectorAll("[data-wprotect]").forEach((b) => b.onclick = async () => {
