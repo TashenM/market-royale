@@ -1988,13 +1988,16 @@ a { color: inherit; }
 .pp-soon b{font-size:22px;letter-spacing:-.01em}
 .pp-soon span{color:var(--ink-2);font-size:15px;line-height:1.45;max-width:26ch}
 
-/* heads-up card on the dashboard */
-.feenote { display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 13px 14px; border-radius: 20px; background: var(--surface); box-shadow: var(--raise); overflow: hidden; box-sizing: border-box;
+/* heads-up card on the dashboard: gold, so it stands apart from the blue arena */
+.feenote { position: relative; display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 14px; border-radius: 20px; overflow: hidden; box-sizing: border-box; color: #2b1c00;
+  background: linear-gradient(120deg, #ffd766 0%, #ffc23d 55%, #ffab2e 100%); box-shadow: 0 10px 26px -12px rgba(255, 178, 46, .6), inset 0 1px 0 rgba(255, 255, 255, .55);
   transition: height .3s var(--ease), margin .3s var(--ease), padding .3s var(--ease), opacity .2s; }
-.feenote-c { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; font-weight: 800; font-size: 13px; }
+.feenote::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; pointer-events: none; transform: translateX(-120%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); animation: feeshine 1.1s .7s var(--ease) 1 both; }
+@keyframes feeshine { to { transform: translateX(320%) skewX(-18deg); } }
+.feenote-c { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #2b1c00; color: #ffd45e; font-weight: 800; font-size: 14px; box-shadow: inset 0 0 0 3px #2b1c00, inset 0 0 0 4.5px rgba(255, 212, 94, .55); }
 .feenote .min { flex: 1; }
-.feenote b { display: block; font-size: 14px; line-height: 1.3; }
-.feenote .min span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
-.feenote button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; }
+.feenote b { display: block; font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+.feenote .min span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: #553a05; }
+.feenote button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 14px; background: #2b1c00; color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
 .feenote.bye { height: 0 !important; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .feenote { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .feenote { transition: none; } .feenote::after { display: none; } }
