@@ -4,7 +4,7 @@
 //  - fills orders that waited for the open, at the opening price
 //  - refreshes prices of everything held, and takes official closing prices after 4 pm New York
 //  - opens and closes weeks and stages, credits top-ups, records portfolio snapshots
-import { admin, assets, calendar, clock, cryptoPx, cryptoSnapshots, finnhubQuote, saveLogo, snapshots } from "../_shared/market.ts";
+import { admin, assets, calendar, clock, cryptoPx, cryptoSnapshots, finnhubQuote, saveLogo, snapshots, tradeSince } from "../_shared/market.ts";
 import { CATALOG, CRYPTO } from "../_shared/catalog.ts";
 
 
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     // symbols that matter: held or waiting
     const [{ data: held }, { data: waiting }, { data: coins }] = await Promise.all([
       admin.from("positions").select("symbol"),
-      admin.from("orders").select("id,symbol,at_price").eq("status", "queued"),
+      admin.from("orders").select("id,symbol,at_price,created_at").eq("status", "queued"),
       admin.from("assets").select("symbol,pair").eq("kind", "crypto"),
     ]);
     const isCoin = new Set((coins ?? []).map((c) => c.symbol));
@@ -94,7 +94,10 @@ Deno.serve(async (req) => {
 
     if (ck.is_open) {
       // 3. stock orders that waited for the open fill at today's opening price (price orders wait for their price)
-      const atOpen = (waiting ?? []).filter((w) => w.at_price == null && !isCoin.has(w.symbol));
+      // orders placed while the market is open, in a stock that hadn't just traded, wait for its next trade instead
+      const plain = (waiting ?? []).filter((w) => w.at_price == null && !isCoin.has(w.symbol));
+      const duringToday = (w: { created_at: string }) => { const p = nyParts(new Date(w.created_at)); return p.date === ny.date && p.minutes >= 9 * 60 + 30; };
+      const atOpen = plain.filter((w) => !duringToday(w)), atNext = plain.filter(duringToday);
       if (atOpen.length) {
         const opens: Record<string, number> = {};
         for (const sym of new Set(atOpen.map((w) => w.symbol))) {
@@ -125,6 +128,12 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString(),
         })).filter((r) => r.last != null);
         await admin.from("prices").upsert(rows);
+      }
+      for (const w of atNext) {
+        const p = await tradeSince(w.symbol, Date.parse(w.created_at), snap[w.symbol]?.iex?.latestTrade);
+        if (!p) continue;   // nothing has traded since it was placed: keep waiting
+        const { error } = await admin.rpc("mr_fill", { p_order: w.id, p_price: p.price, p_source: "next" });
+        log.push(error ? `next ${w.id}: ${error.message}` : `next trade filled ${w.id}`);
       }
       // the real-time IEX price, if it's fresh, is what stock stop-losses and price orders check against
       for (const [sym, s] of Object.entries(snap)) {

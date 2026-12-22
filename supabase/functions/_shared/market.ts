@@ -86,6 +86,16 @@ export async function livePrice(symbol: string): Promise<{ price: number; source
   return null;
 }
 
+/** The latest real trade in a stock if it happened after a given moment, or null. For orders waiting on a quiet stock. */
+export async function tradeSince(symbol: string, since: number, iexTrade?: { p?: number; t?: string }): Promise<{ price: number; at: number } | null> {
+  const seen: { price: number; at: number }[] = [];
+  const t = Date.parse(iexTrade?.t ?? "");
+  if (Number(iexTrade?.p) > 0 && t > since) seen.push({ price: Number(iexTrade!.p), at: t });
+  const q = await finnhubQuote(symbol).catch(() => null);
+  if (q && q.c > 0 && q.t * 1000 > since) seen.push({ price: q.c, at: q.t * 1000 });
+  return seen.sort((a, b) => b.at - a.at)[0] ?? null;
+}
+
 const RANGES: Record<string, { tf: string; back: number }> = {
   "1D": { tf: "1Min", back: 1 }, "1W": { tf: "30Min", back: 7 }, "1M": { tf: "1Day", back: 31 },
   "3M": { tf: "1Day", back: 92 }, "1Y": { tf: "1Week", back: 366 },

@@ -280,10 +280,10 @@ export async function home(root, opts = {}) {
     ${tick.length ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.join("")}${tick.join("")}</div></div>` : ""}
     <div data-rankcard></div>
 
-    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>${h.queued.some((o) => o.at_price) ? "Waiting orders" : "Waiting for the open"}</h2><span>${h.queued.length}</span></div>
+    ${h.queued.length ? `<section class="panel"><div class="panel-h"><h2>${h.clock?.is_open || h.queued.some((o) => o.at_price) ? "Waiting orders" : "Waiting for the open"}</h2><span>${h.queued.length}</span></div>
       <ul class="rows wo-list">${h.queued.map((o) => `<li><div class="row">${tile(o.symbol)}
         <div class="min"><div class="t1">${o.side === "buy" ? "Buy" : "Sell"} ${L(o.symbol)}</div>
-          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} ${!o.at_price ? "at the opening price" : `at <b>${money(o.at_price)}</b> or ${o.at_dir === "down" ? "lower" : "higher"}`}</div></div>
+          <div class="t2">${o.side === "buy" ? money(o.amount) : o.sell_all ? "All shares" : o.qty ? shares(o.qty) + " shares" : money(o.amount)} ${!o.at_price ? waitsFor(h.clock) : `at <b>${money(o.at_price)}</b> or ${o.at_dir === "down" ? "lower" : "higher"}`}</div></div>
         <div class="wo-acts">${o.side === "buy" ? `<button class="wo-protect" data-wprotect="${o.id}" aria-label="Stop-loss and take-profit for this order">${SHIELD}</button>` : ""}
         <button class="btn small danger" data-cancel="${o.id}">Cancel</button></div></div></li>`).join("")}</ul></section>` : ""}
 
@@ -694,7 +694,7 @@ export async function stock(root, { symbol }) {
           : `<b>Protect this position</b><span>Add a stop-loss or take-profit</span>`}</span>
         <span class="pr-state">${exits ? "Edit" : "Add"}</span></button></section>`
       : waitBuy ? `<section class="panel"><div class="panel-h"><h2>Your waiting buy</h2><span>${money(waitBuy.amount)}</span></div>
-      <p class="t2" style="margin:0 2px 10px;color:var(--ink-2)">${waitBuy.at_price ? `At ${money(waitBuy.at_price)} or ${waitBuy.at_dir === "down" ? "lower" : "higher"}` : "At the opening price"}</p>
+      <p class="t2" style="margin:0 2px 10px;color:var(--ink-2)">${waitBuy.at_price ? `At ${money(waitBuy.at_price)} or ${waitBuy.at_dir === "down" ? "lower" : "higher"}` : waitsFor(state.home?.clock).replace(/^a/, "A")}</p>
       <button class="protline ${exits ? "on" : ""}" data-act="protect"><span class="pr-ic">${SHIELD}</span>
         <span class="min">${exits ? `<b>Protected</b><span>${[exits.stop_price ? `Sells below ${money(exits.stop_price)}` : "", exits.target_price ? `or above ${money(exits.target_price)}` : ""].filter(Boolean).join(" ")}</span>`
           : `<b>Protect this order</b><span>Add a stop-loss or take-profit for when it fills</span>`}</span>
@@ -1225,6 +1225,8 @@ export function feeAt(t = Date.now()) {
   const f = state.home?.fee, n = f?.next;
   return Number((n && new Date(t) >= new Date(n.from) ? n.amount : f?.now) ?? 0);
 }
+// a plain waiting order: in market hours it fills at the stock's next trade, otherwise at the opening price
+const waitsFor = (clock) => (clock?.is_open ? "at the next trade" : "at the opening price");
 const feeWord = (f) => (f < 1 ? `${Math.round(f * 100)}c fee` : `${money(f)} fee`);
 
 function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits, after }) {
@@ -1510,18 +1512,20 @@ function orderSheet({ side: startSide, symbol, name, price, dayMove, pos, exits,
         el.innerHTML = `<div class="deck-glow" aria-hidden="true"></div><div class="grab"></div>
           <div class="ticket">
             <div class="tk-top">${tile(symbol)}<div><b>${filled ? (side === "buy" ? "Bought" : "Sold") : side === "buy" ? "Buy order" : "Sell order"} ${L(symbol)}</b><span>${esc(name ?? symbol)}</span></div></div>
-            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : o.at_price ? "Waiting" : "Queued"}</div>
+            <div class="stamp ${filled ? "" : "wait"}">${filled ? "Filled" : o.at_price || res.market_open ? "Waiting" : "Queued"}</div>
             <div class="tk-amt">${value != null ? money(value) : "All shares"}</div>
             <div class="perf"></div>
             <dl${filled && Number(o.fee) ? ` class="four"` : ""}>${filled
               ? `<div><dt>Shares</dt><dd>${shares(o.fill_qty)}</dd></div><div><dt>Price</dt><dd>${money(o.fill_price)}</dd></div>${Number(o.fee) ? `<div><dt>Fee</dt><dd>${money(o.fee)}</dd></div>` : ""}<div><dt>Time</dt><dd>${time(o.filled_at || new Date().toISOString())}</dd></div>`
               : o.at_price ? `<div><dt>${side === "buy" ? "Buys" : "Sells"}</dt><dd>At ${money(o.at_price)} or ${o.at_dir === "down" ? "lower" : "higher"}</dd></div><div><dt>Until</dt><dd>It fills or you cancel</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
+              : res.market_open ? `<div><dt>Fills at</dt><dd>Next trade</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`
               : `<div><dt>Fills at</dt><dd>Open price</dd></div><div><dt>When</dt><dd>${time(opensAt)}</dd></div><div><dt>Placed</dt><dd>${time(new Date().toISOString())}</dd></div>`}</dl>
             ${ex ? `<div class="tk-prot">${SHIELD}<div>${ex.stop_price ? `<span>Stop-loss <b>${money(ex.stop_price)}</b></span>` : ""}${ex.target_price ? `<span>Take-profit <b>${money(ex.target_price)}</b></span>` : ""}</div></div>` : ""}
           </div>
           <p class="done-note">${res.exits?.error ? `The buy went through, but the protection didn't: ${esc(res.exits.error)} You can add it from the stock page.`
             : filled ? (side === "buy" ? (ex ? "Added to your portfolio, with your stop-loss and take-profit set." : "Added to your portfolio.") : "The money is back in your cash.")
             : o.at_price ? `It ${side === "buy" ? "buys" : "sells"} as soon as ${L(symbol)} reaches your price. You can cancel it from the home screen until then.`
+            : res.market_open ? `${L(symbol)} is quiet right now. This goes through at its next trade, usually within a few minutes. You can cancel it from the home screen until then.`
             : `It goes through when the market opens ${whenOpens(opensAt)}. You can cancel it from the home screen until then.`}</p>
           <button class="btn block">Done</button>`;
         if (filled) { burst(el.querySelector(".ticket")); navigator.vibrate?.([12, 40, 18]); }

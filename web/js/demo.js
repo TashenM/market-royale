@@ -410,6 +410,7 @@ export const demo = {
     const [c] = PX[symbol] ?? [100];
     const p = positions.find((x) => x.symbol === symbol);
     const q = o.all ? p.qty : o.amount / c;
+    if (location.search.includes("quiet")) return { market_open: true, order: { id: 101, symbol, side: "sell", sell_all: !!o.all, amount: o.amount ?? null, status: "queued", at_price: null } };
     return { market_open: true, order: { id: 100, symbol, side: "sell", status: "filled", fill_price: c, fill_qty: q, fill_value: +(q * c - FEE).toFixed(2), fee: FEE } };
   },
   async cancel() { await wait(); },
