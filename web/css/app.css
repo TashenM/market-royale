@@ -2019,4 +2019,4 @@ a { color: inherit; }
 .deck-head .min { flex: 1 1 0; min-width: 0; }
 .deck-head .min .sub { white-space: normal; }
 .ec-pre button { padding: 0; }
-.ec-pre button.even { flex: 1.6; font-size: 11px; }
+.ec-pre button.even { flex: 2.1; font-size: 11px; }
