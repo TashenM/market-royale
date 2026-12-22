@@ -176,7 +176,7 @@ function feeNote() {
   if (!new URLSearchParams(location.search).has("feenote") || Date.now() >= FEES_FROM) return "";
   try { if (localStorage.getItem(FEENOTE_KEY)) return ""; } catch { /* private mode: just show it */ }
   if (state.feeNoteSeen) return "";
-  return `<section class="feenote" data-feenote><span class="feenote-c" aria-hidden="true">20c</span>
+  return `<section class="feenote" data-feenote><span class="coin" aria-hidden="true"><span class="coin-in">${[-2, -1, 0, 1, 2].map((z) => `<i style="--z:${z}px"></i>`).join("")}<b class="coin-f">20c</b><b class="coin-f tails"><svg viewBox="0 0 24 24"><path d="M6 8v11M12 4v13M18 7v12"/><rect x="4" y="11" width="4" height="5" rx="1"/><rect x="10" y="7" width="4" height="7" rx="1"/><rect x="16" y="10" width="4" height="6" rx="1"/></svg></b></span></span>
     <div class="min"><b>Fees start Monday 28 Dec</b><span>Each buy and sell will cost 20c. Trades are free until then.</span></div>
     <button type="button" data-gotit>Got it</button></section>`;
 }
