@@ -3,6 +3,13 @@
 Every release is tagged in git (for example `v0.1.0`) and shipped as a folder named after its version.
 Versions follow major.minor.patch: patch for fixes, minor for new features, major for game-changing rule changes.
 
+## 1.5.1 (22 December 2026)
+
+- Fixed: buying or selling a quiet stock often failed with "We couldn't get a live price". Some small stocks go minutes
+  between trades. Your order is now accepted, shows as Waiting, and fills at the stock's next real trade.
+- You can cancel it while it waits. If nothing trades before the close, it fills at the next opening price.
+- Orders at a price you choose can be placed on quiet stocks too.
+
 ## 1.5.0 (22 December 2026): trading fees
 
 **From Monday 28 December, midnight South African time, every buy and every sell costs 20c.** It switches on by itself;
