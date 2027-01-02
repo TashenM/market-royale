@@ -1,0 +1,9 @@
+.DS_Store
+.env
+supabase/.temp/
+supabase/.branches/
+node_modules/
+supabase/functions/
+supabase/migrations/
+notes/
+web/extra.json
